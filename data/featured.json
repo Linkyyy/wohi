@@ -1,0 +1,396 @@
+[
+  {
+    "word": "serendipity",
+    "phonetic": "ˌserənˈdɪpəti",
+    "aliases": ["偶然发现", "意外发现", "不期而遇", "机缘巧合"],
+    "meanings": [
+      { "pos": "n.", "zh": "意外发现美好事物的机缘；不期而遇的幸运。", "en": "The occurrence of a happy or useful discovery by chance." }
+    ],
+    "examples": [
+      { "en": "It was pure serendipity that we found the little bookshop.", "zh": "我们能发现那家小书店，纯属机缘巧合。" },
+      { "en": "Serendipity played a part in how the two researchers met.", "zh": "两位研究者的相识有几分机缘巧合。" }
+    ],
+    "related": ["happy accident", "chance", "discovery", "fortuity"]
+  },
+  {
+    "word": "happy accident",
+    "phonetic": "ˌhæpi ˈæksɪdənt",
+    "aliases": ["意外之喜", "歪打正着"],
+    "meanings": [
+      { "pos": "phrase", "zh": "因偶然而发生的好事；意外之喜。", "en": "An unplanned event that turns out well." }
+    ],
+    "examples": [
+      { "en": "The new recipe came about through a happy accident.", "zh": "这个新食谱的由来是一次意外之喜。" }
+    ],
+    "related": ["serendipity", "coincidence"]
+  },
+  {
+    "word": "chance",
+    "phonetic": "tʃæns",
+    "forms": ["chances", "chanced", "chancing"],
+    "aliases": ["机会", "可能性", "偶然"],
+    "meanings": [
+      { "pos": "n.", "zh": "机会；时机。", "en": "An opportunity to do or achieve something." },
+      { "pos": "n.", "zh": "可能性；概率。", "en": "The likelihood that something will happen." },
+      { "pos": "n.", "zh": "偶然；碰巧。常见搭配为 by chance。", "en": "The way something happens without planning." }
+    ],
+    "examples": [
+      { "en": "I finally had a chance to ask her about the trip.", "zh": "我终于有机会问她旅行的事了。" },
+      { "en": "We met by chance on the train.", "zh": "我们在火车上偶然相遇。" }
+    ],
+    "related": ["opportunity", "coincidence", "serendipity"]
+  },
+  {
+    "word": "discovery",
+    "phonetic": "dɪˈskʌvəri",
+    "forms": ["discoveries"],
+    "aliases": ["发现"],
+    "meanings": [
+      { "pos": "n.", "zh": "发现；新发现的事物。", "en": "The act of finding something previously unknown, or the thing found." }
+    ],
+    "examples": [
+      { "en": "The discovery changed our understanding of the site.", "zh": "这一发现改变了我们对该遗址的认识。" }
+    ],
+    "related": ["discover", "revelation", "serendipity"]
+  },
+  {
+    "word": "fortuity",
+    "phonetic": "fɔːrˈtuːəti",
+    "forms": ["fortuities"],
+    "aliases": ["偶然事件"],
+    "meanings": [
+      { "pos": "n.", "zh": "偶然事件；偶然性。", "en": "An event that happens by chance." }
+    ],
+    "examples": [
+      { "en": "Their meeting was a fortuity that neither had expected.", "zh": "两人的相遇十分偶然，谁也没有预料到。" }
+    ],
+    "related": ["chance", "coincidence", "serendipity"]
+  },
+  {
+    "word": "resilience",
+    "phonetic": "rɪˈzɪliəns",
+    "aliases": ["韧性", "复原力", "恢复力", "抗挫力"],
+    "meanings": [
+      { "pos": "n.", "zh": "韧性；经历困难或变化后恢复的能力。", "en": "The ability to recover or adapt after difficulty or change." },
+      { "pos": "n.", "zh": "回弹性；受力变形后恢复原状的能力。", "en": "A material's ability to return to its original shape." }
+    ],
+    "examples": [
+      { "en": "Rest and support from friends helped her build resilience.", "zh": "休息和朋友的支持帮助她增强了心理韧性。" },
+      { "en": "The resilience of the material makes it useful for shoe soles.", "zh": "这种材料富有回弹性，适合用来制作鞋底。" }
+    ],
+    "related": ["resilient", "adaptability", "endurance"]
+  },
+  {
+    "word": "resilient",
+    "phonetic": "rɪˈzɪliənt",
+    "aliases": ["有韧性的", "有弹性的"],
+    "meanings": [
+      { "pos": "adj.", "zh": "有韧性的；能适应变化或从挫折中恢复的。", "en": "Able to adapt or recover after change, damage or difficulty." }
+    ],
+    "examples": [
+      { "en": "Native plants often make gardens more resilient during droughts.", "zh": "种植本地植物通常能让花园更耐旱。" }
+    ],
+    "related": ["resilience", "adaptable", "flexible"]
+  },
+  {
+    "word": "break the ice",
+    "phonetic": "ˌbreɪk ði ˈaɪs",
+    "aliases": ["破冰", "打破僵局"],
+    "forms": ["broke the ice", "broken the ice", "breaking the ice"],
+    "meanings": [
+      { "pos": "idiom", "zh": "打破初次见面的拘谨，活跃气氛。", "en": "To help people relax and start talking in a social situation." }
+    ],
+    "examples": [
+      { "en": "The host asked an easy question to break the ice.", "zh": "主持人问了一个简单的问题来活跃气氛。" },
+      { "en": "A quick introduction can help break the ice.", "zh": "简短的自我介绍有助于消除初见时的拘谨。" }
+    ],
+    "related": ["icebreaker", "small talk", "introduce"]
+  },
+  {
+    "word": "icebreaker",
+    "phonetic": "ˈaɪsˌbreɪkər",
+    "forms": ["icebreakers"],
+    "aliases": ["破冰船", "破冰活动"],
+    "meanings": [
+      { "pos": "n.", "zh": "消除初次见面时拘谨的活动或话题。", "en": "An activity or topic that helps people start talking." },
+      { "pos": "n.", "zh": "破冰船。", "en": "A ship that can break a path through ice." }
+    ],
+    "examples": [
+      { "en": "Two truths and a lie is a familiar icebreaker.", "zh": "“两真一假”是一个常见的破冰游戏。" }
+    ],
+    "related": ["break the ice", "small talk"]
+  },
+  {
+    "word": "small talk",
+    "phonetic": "ˈsmɔːl tɔːk",
+    "aliases": ["寒暄", "闲聊"],
+    "meanings": [
+      { "pos": "n.", "zh": "寒暄；非正式场合中关于日常话题的简短闲聊。", "en": "Polite conversation about everyday, uncontroversial subjects." }
+    ],
+    "examples": [
+      { "en": "They made small talk while waiting for the lift.", "zh": "等电梯时，他们随意寒暄了几句。" }
+    ],
+    "related": ["break the ice", "conversation", "chat"]
+  },
+  {
+    "word": "apple",
+    "phonetic": "ˈæpəl",
+    "forms": ["apples"],
+    "aliases": ["苹果", "蘋果"],
+    "meanings": [
+      { "pos": "n.", "zh": "苹果。", "en": "A round fruit with firm flesh and red, green, or yellow skin." }
+    ],
+    "examples": [
+      { "en": "She cut the apple into thin slices.", "zh": "她把苹果切成了薄片。" },
+      { "en": "There are three apples in the basket.", "zh": "篮子里有三个苹果。" }
+    ],
+    "related": ["fruit", "pear", "orchard", "apple tree"]
+  },
+  {
+    "word": "black",
+    "phonetic": "blæk",
+    "forms": ["blacker", "blackest"],
+    "aliases": ["黑色", "黑的", "黑"],
+    "meanings": [
+      { "pos": "adj.", "zh": "黑色的。", "en": "Having the darkest colour, like coal." },
+      { "pos": "adj.", "zh": "（咖啡或茶）不加奶的。", "en": "Served without milk or cream." },
+      { "pos": "n.", "zh": "黑色；黑色衣着。", "en": "The darkest colour, or clothing of that colour." }
+    ],
+    "examples": [
+      { "en": "He wore a black jacket and brown boots.", "zh": "他穿了一件黑色夹克和一双棕色靴子。" },
+      { "en": "I usually drink my coffee black.", "zh": "我通常喝不加奶的咖啡。" }
+    ],
+    "related": ["dark", "jet-black", "blackbird", "white"]
+  },
+  {
+    "word": "hello",
+    "phonetic": "həˈloʊ",
+    "aliases": ["你好", "您好", "问候"],
+    "meanings": [
+      { "pos": "interj.", "zh": "你好；喂。用于见面问候、接电话或引起注意。", "en": "A greeting used when meeting someone or answering a phone." }
+    ],
+    "examples": [
+      { "en": "Hello! I don't think we've met before.", "zh": "你好！我想我们以前没见过。" },
+      { "en": "Can you say hello to Maya for me?", "zh": "你能替我向玛雅问好吗？" }
+    ],
+    "related": ["hi", "greeting", "goodbye"]
+  },
+  {
+    "word": "run",
+    "phonetic": "rʌn",
+    "forms": ["ran", "runs", "running"],
+    "aliases": ["跑步", "运行", "经营"],
+    "meanings": [
+      { "pos": "v.", "zh": "跑；奔跑。", "en": "To move quickly on foot." },
+      { "pos": "v.", "zh": "运转；运行；使某个程序或设备运行。", "en": "To operate, or cause a machine or program to operate." },
+      { "pos": "v.", "zh": "管理；经营。", "en": "To organize or manage a business or activity." },
+      { "pos": "n.", "zh": "跑步；一段连续的活动或演出。", "en": "An act of running or a continuous series of events." }
+    ],
+    "examples": [
+      { "en": "I run along the river before work.", "zh": "上班前我会沿着河边跑步。" },
+      { "en": "My sister runs a café near the station.", "zh": "我姐姐在车站附近经营一家咖啡馆。" }
+    ],
+    "related": ["jog", "operate", "manage", "run into"]
+  },
+  {
+    "word": "run into",
+    "phonetic": "ˌrʌn ˈɪntuː",
+    "forms": ["ran into", "runs into", "running into"],
+    "aliases": ["偶遇", "碰到"],
+    "meanings": [
+      { "pos": "phr. v.", "zh": "偶然遇见；碰到（问题或困难）。", "en": "To meet by chance or encounter a difficulty." }
+    ],
+    "examples": [
+      { "en": "I ran into an old friend at the station.", "zh": "我在车站碰到了一位老朋友。" }
+    ],
+    "related": ["run", "encounter", "bump into"]
+  },
+  {
+    "word": "book",
+    "phonetic": "bʊk",
+    "forms": ["books", "booked", "booking"],
+    "aliases": ["书", "書", "书籍", "预订"],
+    "meanings": [
+      { "pos": "n.", "zh": "书；书籍。", "en": "A written work published on printed pages or in digital form." },
+      { "pos": "v.", "zh": "预订；预约。", "en": "To reserve a seat, room, ticket, or time in advance." }
+    ],
+    "examples": [
+      { "en": "I borrowed a book about birds from the library.", "zh": "我从图书馆借了一本关于鸟类的书。" },
+      { "en": "We booked a table for eight o'clock.", "zh": "我们订了八点的餐位。" }
+    ],
+    "related": ["library", "novel", "reserve"]
+  },
+  {
+    "word": "read",
+    "phonetic": "riːd",
+    "forms": ["reads", "reading"],
+    "aliases": ["阅读", "读"],
+    "meanings": [
+      { "pos": "v.", "zh": "读；阅读。原形读 /riːd/，过去式和过去分词拼写相同，读 /red/。", "en": "To understand written or printed words, or to speak them aloud." },
+      { "pos": "n.", "zh": "读起来有某种特点的书或文章。", "en": "A piece of writing considered in terms of the experience of reading it." }
+    ],
+    "examples": [
+      { "en": "I like to read on the train.", "zh": "我喜欢在火车上看书。" },
+      { "en": "This short novel is an enjoyable read.", "zh": "这本短篇小说读起来很有意思。" }
+    ],
+    "related": ["book", "reader", "literacy"]
+  },
+  {
+    "word": "light",
+    "phonetic": "laɪt",
+    "forms": ["lights", "lit", "lighted", "lighting", "lighter", "lightest"],
+    "aliases": ["光", "光线", "灯光", "轻的"],
+    "meanings": [
+      { "pos": "n.", "zh": "光；光线；发光的灯。", "en": "The brightness that makes things visible, or its source." },
+      { "pos": "adj.", "zh": "轻的；颜色浅的；程度较低的。", "en": "Low in weight, pale in colour, or small in degree." },
+      { "pos": "v.", "zh": "点燃；照亮。", "en": "To make something start burning, or to illuminate a place." }
+    ],
+    "examples": [
+      { "en": "Light came in through the kitchen window.", "zh": "光从厨房的窗户照了进来。" },
+      { "en": "I packed a light jacket for the evening.", "zh": "我带了一件轻便的夹克，晚上穿。" }
+    ],
+    "related": ["sunlight", "dappled light", "bright", "dark"]
+  },
+  {
+    "word": "dappled light",
+    "phonetic": "ˌdæpəld ˈlaɪt",
+    "aliases": ["斑驳的光", "树影间的阳光"],
+    "meanings": [
+      { "pos": "phrase", "zh": "斑驳的光。常指阳光透过枝叶后，在地面形成的明暗光斑。", "en": "Light that falls in irregular patches, often through leaves." }
+    ],
+    "examples": [
+      { "en": "We walked through the dappled light under the maples.", "zh": "我们走在枫树下斑驳的光影中。" }
+    ],
+    "related": ["light", "sunlight", "shade", "canopy"]
+  },
+  {
+    "word": "ephemeral",
+    "phonetic": "ɪˈfemərəl",
+    "aliases": ["短暂的", "转瞬即逝"],
+    "meanings": [
+      { "pos": "adj.", "zh": "短暂的；转瞬即逝的。", "en": "Lasting for a very short time." }
+    ],
+    "examples": [
+      { "en": "The ice sculpture was beautiful but ephemeral.", "zh": "这座冰雕很美，却只能短暂存在。" }
+    ],
+    "related": ["fleeting", "temporary", "transient"]
+  },
+  {
+    "word": "meticulous",
+    "phonetic": "məˈtɪkjələs",
+    "aliases": ["一丝不苟", "细致的"],
+    "meanings": [
+      { "pos": "adj.", "zh": "一丝不苟的；对细节十分讲究的。", "en": "Showing great care and attention to small details." }
+    ],
+    "examples": [
+      { "en": "She kept meticulous notes during the interviews.", "zh": "她在访谈过程中做了非常细致的笔记。" }
+    ],
+    "related": ["careful", "thorough", "precise"]
+  },
+  {
+    "word": "ubiquitous",
+    "phonetic": "juːˈbɪkwɪtəs",
+    "aliases": ["无处不在", "普遍存在"],
+    "meanings": [
+      { "pos": "adj.", "zh": "无处不在的；随处可见的。", "en": "Present or found almost everywhere." }
+    ],
+    "examples": [
+      { "en": "Smartphones have become ubiquitous in everyday life.", "zh": "智能手机在日常生活中已经随处可见。" }
+    ],
+    "related": ["widespread", "common", "omnipresent"]
+  },
+  {
+    "word": "set",
+    "phonetic": "set",
+    "forms": ["sets", "setting"],
+    "aliases": ["设置", "一套", "一组"],
+    "meanings": [
+      { "pos": "v.", "zh": "放置；使处于某种状态。", "en": "To put something in a position or condition." },
+      { "pos": "v.", "zh": "设定；规定；安排。", "en": "To decide a value, time, or rule for something." },
+      { "pos": "n.", "zh": "一套；一组。也指影视拍摄的布景。", "en": "A group of things that belong together, or a place prepared for filming." },
+      { "pos": "adj.", "zh": "固定的；预设的。", "en": "Fixed or decided in advance." }
+    ],
+    "examples": [
+      { "en": "Could you set a timer for ten minutes?", "zh": "你能设一个十分钟的计时器吗？" },
+      { "en": "The box contains a set of six pencils.", "zh": "盒里有一组六支铅笔。" }
+    ],
+    "related": ["adjust", "arrange", "collection", "set up"]
+  },
+  {
+    "word": "set up",
+    "phonetic": "ˌset ˈʌp",
+    "aliases": ["搭建", "建立", "设立", "安装"],
+    "forms": ["sets up", "setting up"],
+    "meanings": [
+      { "pos": "phr. v.", "zh": "建立；创立；安装好使其可以使用。", "en": "To start an organization or put equipment in place and make it ready to use." }
+    ],
+    "examples": [
+      { "en": "We set up the projector before the meeting.", "zh": "我们开会前把投影仪安装好了。" }
+    ],
+    "related": ["set", "install", "establish"]
+  },
+  {
+    "word": "look up",
+    "phonetic": "ˌlʊk ˈʌp",
+    "aliases": ["查阅", "查找", "抬头看"],
+    "forms": ["looked up", "looking up", "looks up"],
+    "meanings": [
+      { "pos": "phr. v.", "zh": "查找；查阅资料。也可指抬头看。", "en": "To search for information in a source, or to raise your eyes." }
+    ],
+    "examples": [
+      { "en": "I looked up the word in a dictionary.", "zh": "我在词典里查了这个词。" }
+    ],
+    "related": ["search", "dictionary", "look up to"]
+  },
+  {
+    "word": "dictionary",
+    "phonetic": "ˈdɪkʃəneri",
+    "forms": ["dictionaries"],
+    "aliases": ["词典", "字典", "詞典"],
+    "meanings": [
+      { "pos": "n.", "zh": "词典；字典。提供词的释义、发音或译文等信息。", "en": "A reference that lists words and gives meanings, pronunciations, or translations." }
+    ],
+    "examples": [
+      { "en": "The dictionary gives several examples for this word.", "zh": "这本词典为这个词列举了几个例句。" }
+    ],
+    "related": ["word", "definition", "glossary", "look up"]
+  },
+  {
+    "word": "take for granted",
+    "phonetic": "ˌteɪk fər ˈɡræntɪd",
+    "aliases": ["视为理所当然", "认为理所当然"],
+    "forms": ["took for granted", "taken for granted"],
+    "meanings": [
+      { "pos": "idiom", "zh": "想当然地认为；把某人或某事的好处视为理所当然。", "en": "To assume something is true or to fail to appreciate someone or something you are used to." }
+    ],
+    "examples": [
+      { "en": "It's easy to take clean water for granted.", "zh": "人们很容易把清洁用水视为理所当然。" }
+    ],
+    "related": ["assume", "appreciate"]
+  },
+  {
+    "word": "empathy",
+    "phonetic": "ˈempəθi",
+    "aliases": ["同理心", "共情"],
+    "meanings": [
+      { "pos": "n.", "zh": "同理心；理解或体会他人感受的能力。", "en": "The ability to understand what another person is feeling." }
+    ],
+    "examples": [
+      { "en": "Listening carefully can help us develop empathy.", "zh": "认真倾听有助于培养同理心。" }
+    ],
+    "related": ["sympathy", "compassion", "empathetic"]
+  },
+  {
+    "word": "coffee",
+    "phonetic": "ˈkɔːfi",
+    "forms": ["coffees"],
+    "aliases": ["咖啡"],
+    "meanings": [
+      { "pos": "n.", "zh": "咖啡；咖啡豆；一杯咖啡。", "en": "A drink made from roasted coffee beans, or a serving of it." }
+    ],
+    "examples": [
+      { "en": "Would you like a cup of coffee?", "zh": "你想喝杯咖啡吗？" }
+    ],
+    "related": ["tea", "espresso", "café"]
+  }
+]

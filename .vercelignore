@@ -1,0 +1,7 @@
+.git/
+.vercel/
+.runtime/
+.env*
+node_modules/
+scripts/
+test/
