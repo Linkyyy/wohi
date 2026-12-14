@@ -94,25 +94,22 @@ export function createDeepSeek({
         })
       });
     } catch {
-      throw new LookupError(502, 'ai_connection', '暂时无法连接 DeepSeek，请稍后重试。');
+      throw new LookupError(502, 'ai_unavailable', '智能释义暂不可用，请稍后重试。');
     }
 
     if (!response.ok) {
       await response.body?.cancel();
-      if (response.status === 401 || response.status === 403) {
-        throw new LookupError(502, 'ai_access', 'DeepSeek 访问被拒绝，请检查密钥和网络设置。');
-      }
       if (response.status === 402 || response.status === 429) {
-        throw new LookupError(503, 'ai_quota', 'DeepSeek 额度或请求频率受限，请检查账户或稍后重试。');
+        throw new LookupError(503, 'ai_busy', '智能释义暂时繁忙，请稍后再试。');
       }
-      throw new LookupError(502, 'ai_provider', `DeepSeek 暂时无法生成词条（HTTP ${response.status}）。`);
+      throw new LookupError(502, 'ai_unavailable', '智能释义暂不可用，请稍后重试。');
     }
 
     try {
       const result = await response.json();
       return parseEntry(result.choices?.[0]?.message?.content);
     } catch {
-      throw new LookupError(502, 'ai_response', 'DeepSeek 返回的词条不完整，请重试。');
+      throw new LookupError(502, 'ai_response', '生成的词条不完整，请重试。');
     }
   };
 }

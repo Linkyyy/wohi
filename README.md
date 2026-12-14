@@ -6,7 +6,7 @@
 
 在词条详情选择「收藏」，可把单词添加到一个或多个收藏夹。生词本支持新建、重命名和删除收藏夹。删除收藏夹时，仅存在于该夹的词条会移到默认收藏夹。旧版收藏会出现在默认收藏夹。收藏保存在当前浏览器中。
 
-在顶部「配色」中可选择黑白、松绿、海蓝、暖棕或深色。黑白是默认配色，选择会保存在当前浏览器。
+在顶部「设置」中可选择黑白、松绿、海蓝、暖棕或深色。黑白是默认配色，选择会保存在当前浏览器。
 
 ## 启动
 
@@ -18,7 +18,15 @@
 
 没有登录 Vercel CLI 时，可用 `npx vercel@69.1.0 deploy --temporary --yes` 创建临时部署。本地构建完成后，CLI 会给出访问地址和认领链接。[Vercel 临时部署文档](https://vercel.com/docs/deployments/deploy-without-logging-in)
 
-本地可直接查词。如需在部署中启用 AI，在 Vercel 项目的 **Settings → Environment Variables** 添加 `DEEPSEEK_API_KEY` 到相应的部署环境，再重新部署。Vercel 使用 Runtime Cache，成功生成的词条最多缓存 30 天，查不到的结果缓存 12 小时。[Vercel Runtime Cache 文档](https://vercel.com/docs/runtime-cache)
+本地词库可直接使用。Vercel 使用 Runtime Cache，成功生成的词条最多缓存 30 天，查不到的结果缓存 12 小时。[Vercel Runtime Cache 文档](https://vercel.com/docs/runtime-cache)
+
+## 管理后台
+
+在部署环境中设置 `WOJI_ADMIN_PASSWORD` 后，打开网站的 `/admin` 并登录。使用长随机密码。后台可以保存或更新 DeepSeek 密钥和模型，也可停用智能补词。密钥加密保存在服务端，后台读取配置时只显示配置状态。
+
+本地后台使用 SQLite。Vercel 部署需要在项目中绑定 Upstash Redis，提供 `UPSTASH_REDIS_REST_URL` 与 `UPSTASH_REDIS_REST_TOKEN`，也支持集成提供的 `KV_REST_API_URL` 与 `KV_REST_API_TOKEN`。配置这些变量和后台密码后需重新部署一次，之后在后台保存的设置对后续查询生效。
+
+可设置独立且长期保留的 `WOJI_CONFIG_SECRET`，这样更换管理员密码时仍能读取已有密钥。如果未设置此变量，更换管理员密码后需重新在后台填写 API 密钥。
 
 ## 配置 DeepSeek
 
@@ -48,4 +56,4 @@ curl --fail --location \
 python3 scripts/import-ecdict.py /tmp/lexicon-ecdict.csv
 ```
 
-界面使用 Instrument Serif 字体。[字体许可](public/assets/LICENSE-InstrumentSerif.txt)
+界面使用 Source Serif 4 字体。[字体许可](public/assets/LICENSE-SourceSerif4.txt)

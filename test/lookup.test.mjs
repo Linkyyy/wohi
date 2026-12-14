@@ -40,7 +40,7 @@ test('local dictionary supports words, inflections, phrases and Chinese lookup w
     assert.equal(data.entries[0].word, headword);
     assert.ok(data.entries[0].meanings[0].zh);
   }
-  assert.equal((await search(app.url, 'rare moonlit garden expression zz')).data.status, 'ai_unconfigured');
+  assert.equal((await search(app.url, 'rare moonlit garden expression zz')).data.status, 'not_found');
   assert.equal((await search(app.url, '   ')).status, 400);
 });
 

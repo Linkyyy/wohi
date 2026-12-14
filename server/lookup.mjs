@@ -17,6 +17,7 @@ function validateQuery(input) {
 export function createLookup({
   cache,
   generate,
+  resolveGenerate = () => generate,
   requestsPerMinute = Number(process.env.DEEPSEEK_MAX_REQUESTS_PER_MINUTE || 12)
 }) {
   if (!Number.isInteger(requestsPerMinute) || requestsPerMinute < 1) {
@@ -34,18 +35,22 @@ export function createLookup({
     const key = normalizeQuery(query);
     const cached = await cache.read(key);
     if (cached !== undefined) return aiResult(cached, 'cache');
-    if (!generate) return { entries: [], total: 0, source: null, status: 'ai_unconfigured' };
     if (pending.has(key)) return pending.get(key);
 
-    const now = Date.now();
-    requests = requests.filter(time => now - time < 60000);
-    if (requests.length >= requestsPerMinute || pending.size >= 3) {
+    if (pending.size >= 3) {
       throw new LookupError(429, 'ai_busy', '词条生成请求过多，请稍后再试。');
     }
-    requests.push(now);
     const job = Promise.resolve()
-      .then(() => generate(query))
-      .then(async entry => {
+      .then(async () => {
+        const generateEntry = await resolveGenerate();
+        if (!generateEntry) return aiResult(null, null);
+        const now = Date.now();
+        requests = requests.filter(time => now - time < 60000);
+        if (requests.length >= requestsPerMinute) {
+          throw new LookupError(429, 'ai_busy', '词条生成请求过多，请稍后再试。');
+        }
+        requests.push(now);
+        const entry = await generateEntry(query);
         await cache.write(key, entry);
         return aiResult(entry, 'ai');
       })
@@ -56,7 +61,6 @@ export function createLookup({
 
   return {
     count: dictionary.count,
-    aiConfigured: Boolean(generate),
     suggest: input => dictionary.suggest(validateQuery(input)),
     lookup
   };

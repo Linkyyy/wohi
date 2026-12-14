@@ -7,7 +7,8 @@
   <meta name="description" content="woji 英汉词典。查询英语单词和短语，查看双语释义、音标和例句。">
   <meta property="og:site_name" content="woji">
   <title>woji</title>
-  <link rel="icon" href="/favicon.ico?v=woji">
+  <link rel="icon" href="/favicon.ico?v=2">
+  <link rel="preload" href="/assets/source-serif-4.woff2" as="font" type="font/woff2" crossorigin>
   <script src="/theme.js"></script>
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/app.js"></script>
@@ -21,8 +22,7 @@
       <nav class="navigation" aria-label="主要导航">
         <a class="nav-link" id="search-nav" href="/" data-nav aria-current="page"><span data-icon="search"></span>查词</a>
         <a class="nav-link" id="favorites-nav" href="/favorites" data-nav><span data-icon="bookmark"></span>生词本<span id="saved-count" class="nav-count" hidden></span></a>
-        <button class="nav-link" type="button" data-action="theme" aria-haspopup="dialog" aria-controls="theme-dialog"><span data-icon="palette"></span>配色</button>
-        <button class="icon-button settings-trigger" type="button" data-action="settings" aria-label="AI 设置" title="AI 设置"><span data-icon="settings"></span></button>
+        <button class="nav-link" type="button" data-action="settings" aria-haspopup="dialog" aria-controls="settings-dialog"><span data-icon="settings"></span>设置</button>
       </nav>
     </div>
   </header>
@@ -33,31 +33,19 @@
       <span class="footer-count"><span data-icon="database"></span><span id="dictionary-size">本地词库</span></span>
       <div class="footer-links">
         <a href="https://github.com/skywind3000/ECDICT" target="_blank" rel="noopener noreferrer">词库来源</a>
-        <button type="button" data-action="settings">DeepSeek 设置</button>
       </div>
     </div>
   </footer>
 
-  <dialog class="dialog" id="theme-dialog" aria-labelledby="theme-heading">
+  <dialog class="dialog" id="settings-dialog" aria-labelledby="settings-heading">
     <form method="dialog" class="dialog-header">
-      <h2 id="theme-heading">配色</h2>
-      <button class="icon-button" type="submit" aria-label="关闭配色"><span data-icon="close"></span></button>
-    </form>
-    <div class="dialog-content">
-      <fieldset class="palette-options" id="palette-options">
-        <legend class="visually-hidden">选择配色</legend>
-      </fieldset>
-    </div>
-  </dialog>
-  <dialog class="dialog settings-dialog" id="settings-dialog" aria-labelledby="settings-heading">
-    <form method="dialog" class="dialog-header">
-      <h2 id="settings-heading">DeepSeek 设置</h2>
+      <h2 id="settings-heading">设置</h2>
       <button class="icon-button" type="submit" aria-label="关闭设置"><span data-icon="close"></span></button>
     </form>
     <div class="dialog-content">
-      <p id="ai-status" class="connection-status">正在读取服务状态…</p>
-      <p>本地词库和缓存都没有命中时，词典才会请求 DeepSeek 生成释义。生成结果会保存在服务器缓存中。</p>
-      <p>在部署环境中设置 <code>DEEPSEEK_API_KEY</code> 后重新部署或重启应用。受限网络还需允许访问 <code>api.deepseek.com</code>。</p>
+      <fieldset class="palette-options" id="palette-options">
+        <legend>配色</legend>
+      </fieldset>
     </div>
   </dialog>
   <dialog class="dialog" id="library-dialog" aria-labelledby="library-dialog-title"></dialog>

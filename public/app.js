@@ -8,7 +8,6 @@ const $ = id => document.getElementById(id);
 const app = $('app');
 const settings = $('settings-dialog');
 const libraryDialog = $('library-dialog');
-const themeDialog = $('theme-dialog');
 const themes = globalThis.wojiTheme;
 
 let storage;
@@ -171,8 +170,6 @@ function displayResults() {
     switch (result.status) {
       case 'loading':
         return placeholder('search', '正在查询', '正在查找释义与例句。');
-      case 'ai_unconfigured':
-        return placeholder('sparkles', '本地词库没有这个词条', '配置 DeepSeek 后，可以生成释义、音标和例句。', 'settings', '打开 DeepSeek 设置');
       case 'error':
         return placeholder('search', '查询未完成', result.error, 'retry', '重试');
       case 'invalid':
@@ -282,7 +279,6 @@ function renderRoute() {
   disconnectSearch = null;
   if (libraryDialog.open) libraryDialog.close();
   if (settings.open) settings.close();
-  if (themeDialog.open) themeDialog.close();
   result = null;
   $('announcement').textContent = '';
   const url = initialRoute();
@@ -307,15 +303,15 @@ function updateBookmark() {
 
 function syncPaletteOptions() {
   const current = themes.current();
-  for (const option of themeDialog.querySelectorAll('input[name="palette"]')) {
+  for (const option of settings.querySelectorAll('input[name="palette"]')) {
     option.checked = option.value === current;
   }
 }
 
 function openPalettePicker() {
   syncPaletteOptions();
-  themeDialog.showModal();
-  themeDialog.querySelector('input:checked')?.focus();
+  settings.showModal();
+  settings.querySelector('input:checked')?.focus();
 }
 
 function dialogHeader(title) {
@@ -503,8 +499,7 @@ document.addEventListener('click', event => {
   const button = event.target.closest('button[data-action]');
   if (!button) return;
   switch (button.dataset.action) {
-    case 'settings': settings.showModal(); break;
-    case 'theme': openPalettePicker(); break;
+    case 'settings': openPalettePicker(); break;
     case 'bookmark': chooseFolders(); break;
     case 'share': shareEntry(); break;
     case 'speak': speak(button.dataset.speech); break;
@@ -537,7 +532,7 @@ document.addEventListener('click', event => {
 });
 
 document.addEventListener('keydown', event => {
-  if (event.isComposing || settings.open || libraryDialog.open || themeDialog.open) return;
+  if (event.isComposing || settings.open || libraryDialog.open) return;
   const shortcut = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k';
   const slash = event.key === '/' && !event.target.closest('input, textarea, select, [contenteditable]');
   if (!shortcut && !slash) return;
@@ -562,10 +557,8 @@ async function loadStatus() {
     if (!response.ok) throw new Error('Unavailable');
     const data = await response.json();
     $('dictionary-size').textContent = `${data.entries.toLocaleString('zh-CN')} 个本地词条`;
-    $('ai-status').textContent = data.aiConfigured ? '已配置 API 密钥' : '尚未配置 API 密钥';
-    $('ai-status').classList.toggle('is-connected', data.aiConfigured);
   } catch {
-    $('ai-status').textContent = '暂时无法读取服务状态。';
+    // The footer can fall back to its general dictionary label.
   }
 }
 
@@ -576,7 +569,7 @@ $('palette-options').insertAdjacentHTML('beforeend', themes.palettes.map(palette
   <input type="radio" name="palette" value="${escapeHtml(palette.id)}">
 </label>`).join(''));
 document.addEventListener('woji-theme-change', syncPaletteOptions);
-themeDialog.addEventListener('change', event => {
+settings.addEventListener('change', event => {
   if (!event.target.matches('input[name="palette"]')) return;
   if (!themes.choose(event.target.value)) toast('配色已应用。浏览器存储不可用，本次选择仅保留在当前会话。');
 });

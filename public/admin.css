@@ -1,0 +1,27 @@
+.admin-main {
+  width: min(520px, calc(100% - 32px));
+  margin-inline: auto;
+  padding-block: clamp(28px, 7vh, 68px);
+}
+.admin-main h1 {
+  margin-bottom: 10px;
+  font: 700 clamp(30px, 5vw, 39px)/1.25 var(--serif-cn);
+}
+.admin-message { margin-bottom: 12px; color: var(--muted); font-size: 14px; }
+.admin-message[data-error="true"] { color: var(--notice); }
+.admin-card {
+  display: grid;
+  gap: 12px;
+  padding: 21px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.admin-card h2 { font-size: 18px; }
+.admin-card label { display: block; margin-bottom: 4px; font-size: 14px; font-weight: 640; }
+.admin-card-heading, .admin-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.admin-card-heading { justify-content: space-between; }
+.admin-fields { display: grid; gap: 14px; padding: 0; border: 0; }
+.admin-fields:disabled { opacity: .63; }
+.admin-hint { margin-top: 4px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+#admin-login .primary-button { justify-self: start; min-width: 86px; }

@@ -10,9 +10,17 @@
   },
   "rewrites": [
     { "source": "/results", "destination": "/index.html" },
-    { "source": "/favorites", "destination": "/index.html" }
+    { "source": "/favorites", "destination": "/index.html" },
+    { "source": "/admin", "destination": "/admin.html" }
   ],
   "headers": [
+    {
+      "source": "/admin(.*)",
+      "headers": [
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
     {
       "source": "/(.*)",
       "headers": [

@@ -15,6 +15,10 @@ export function openSqliteCache(path) {
       entry_json TEXT,
       saved_at INTEGER NOT NULL
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS admin_settings (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      value TEXT NOT NULL
+    ) STRICT;
   `);
   const get = db.prepare('SELECT entry_json, saved_at FROM lookups WHERE query_key = ?');
   const put = db.prepare(`
@@ -27,7 +31,17 @@ export function openSqliteCache(path) {
     ON CONFLICT (query_key) DO UPDATE SET entry_json = excluded.entry_json, saved_at = excluded.saved_at
     WHERE lookups.entry_json IS NULL
   `);
+  const readSetting = db.prepare('SELECT value FROM admin_settings WHERE id = 1');
+  const writeSetting = db.prepare(`
+    INSERT INTO admin_settings (id, value) VALUES (1, ?)
+    ON CONFLICT (id) DO UPDATE SET value = excluded.value
+  `);
   return {
+    settings: {
+      name: 'SQLite',
+      read: () => readSetting.get()?.value,
+      write: value => writeSetting.run(value)
+    },
     read(key) {
       const cached = get.get(key);
       if (!cached) return undefined;

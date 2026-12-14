@@ -1,9 +1,11 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createDeepSeek } from './deepseek.mjs';
-import { sendJson, serveDictionaryApi } from './http-api.mjs';
+import { createAdmin } from './admin.mjs';
+import { serveDictionaryApi } from './http-api.mjs';
+import { sendJson } from './http-json.mjs';
 import { createLookup } from './lookup.mjs';
+import { createProviderSettings } from './provider-settings.mjs';
 import { openSqliteCache } from './sqlite-cache.mjs';
 
 const DEFAULT_CACHE = fileURLToPath(new URL('../.runtime/lexicon.sqlite', import.meta.url));
@@ -12,6 +14,9 @@ const ASSETS = new Map([
   ['/', PAGE],
   ['/results', PAGE],
   ['/favorites', PAGE],
+  ['/admin', ['admin.html', 'text/html; charset=utf-8']],
+  ['/admin.js', ['admin.js', 'text/javascript; charset=utf-8']],
+  ['/admin.css', ['admin.css', 'text/css; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/theme.js', ['theme.js', 'text/javascript; charset=utf-8']],
   ['/ui.js', ['ui.js', 'text/javascript; charset=utf-8']],
@@ -19,23 +24,37 @@ const ASSETS = new Map([
   ['/favorites.js', ['favorites.js', 'text/javascript; charset=utf-8']],
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
   ['/assets/forest-light.webp', ['assets/forest-light.webp', 'image/webp']],
-  ['/assets/instrument-serif.woff2', ['assets/instrument-serif.woff2', 'font/woff2']],
+  ['/assets/source-serif-4.woff2', ['assets/source-serif-4.woff2', 'font/woff2']],
   ['/favicon.ico', ['favicon.ico', 'image/x-icon']]
 ]);
 
 export function createApp({
   cachePath = process.env.CACHE_PATH || DEFAULT_CACHE,
-  generate = createDeepSeek()
+  generate,
+  adminPassword = process.env.WOJI_ADMIN_PASSWORD,
+  providerOptions = {}
 } = {}) {
   const cache = openSqliteCache(cachePath);
-  const dictionary = createLookup({ cache, generate });
+  const settings = createProviderSettings({
+    store: cache.settings,
+    secret: process.env.WOJI_CONFIG_SECRET || adminPassword,
+    ...providerOptions
+  });
+  const admin = createAdmin(settings, { password: adminPassword });
+  const dictionary = createLookup({
+    cache, resolveGenerate: generate === undefined ? settings.resolveGenerate : () => generate
+  });
   const server = createServer({ requestTimeout: 35000, headersTimeout: 10000 }, async (request, response) => {
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('Referrer-Policy', 'same-origin');
     response.setHeader('Content-Security-Policy', "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'");
     try {
       const pathname = new URL(request.url, 'http://localhost').pathname.replace(/\/$/, '') || '/';
-      if (pathname.startsWith('/api/')) return serveDictionaryApi(request, response, dictionary);
+      if (pathname === '/admin') {
+        response.setHeader('X-Frame-Options', 'DENY');
+        response.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      }
+      if (pathname.startsWith('/api/')) return serveDictionaryApi(request, response, dictionary, { route: pathname, admin });
       if (['GET', 'HEAD'].includes(request.method) && ASSETS.has(pathname)) {
         const [file, contentType] = ASSETS.get(pathname);
         const contents = await readFile(new URL(`../public/${file}`, import.meta.url));
