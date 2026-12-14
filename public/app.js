@@ -8,6 +8,8 @@ const $ = id => document.getElementById(id);
 const app = $('app');
 const settings = $('settings-dialog');
 const libraryDialog = $('library-dialog');
+const themeDialog = $('theme-dialog');
+const themes = globalThis.wojiTheme;
 
 let storage;
 try {
@@ -117,7 +119,7 @@ function termLink(query) {
 }
 
 function renderHome() {
-  document.title = 'Lexicon 英汉词典';
+  document.title = 'woji';
   app.innerHTML = `<section class="home-page" aria-labelledby="home-heading">
     <div class="home-search">
       <h1 id="home-heading">英汉词典</h1>
@@ -158,7 +160,7 @@ function displayResults() {
         <span class="select-wrap"><select id="result-candidates" aria-label="选择候选词">${result.entries.map(item => `<option value="${escapeHtml(item.id)}" ${item.id === entry.id ? 'selected' : ''}>${escapeHtml(item.word)}</option>`).join('')}</select>${icon('down')}</span>
       </label>`;
     region.innerHTML = renderEntry(entry, result.source, favorites.memberships(entry.id).length > 0);
-    document.title = `${entry.word} · Lexicon`;
+    document.title = `${entry.word} · woji`;
     $('announcement').textContent = `找到 ${result.total} 个词条，当前显示 ${entry.word}。`;
     return;
   }
@@ -185,7 +187,7 @@ async function renderResults(url) {
   const query = validatedQuery(url.searchParams.get('q'));
   const selected = url.searchParams.get('entry');
   const fromFolder = url.searchParams.get('folder');
-  document.title = query ? `${query} · Lexicon` : '查询结果 · Lexicon';
+  document.title = query ? `${query} · woji` : '查询结果 · woji';
   app.innerHTML = `<section class="results-page" aria-label="查询结果">
     <div class="results-search">
       <a class="back-link" href="${escapeHtml(fromFolder ? folderPath(fromFolder) : '/')}" data-nav>${icon('arrow-left')}${fromFolder ? '生词本' : '首页'}</a>
@@ -237,7 +239,7 @@ function renderFavorites(url = new URL(location.href)) {
   const folder = favorites.folder(url.searchParams.get('folder')) ?? favorites.folder(DEFAULT_FOLDER);
   folderId = folder.id;
   const entries = favorites.entries(folderId);
-  document.title = '生词本 · Lexicon';
+  document.title = '生词本 · woji';
   app.innerHTML = `<section class="favorites-page frame" aria-labelledby="favorites-heading">
     <header class="library-heading">
       <div><h1 id="favorites-heading">生词本</h1><p>${favorites.count()} 个词条 · ${favorites.folders().length} 个收藏夹</p></div>
@@ -280,6 +282,7 @@ function renderRoute() {
   disconnectSearch = null;
   if (libraryDialog.open) libraryDialog.close();
   if (settings.open) settings.close();
+  if (themeDialog.open) themeDialog.close();
   result = null;
   $('announcement').textContent = '';
   const url = initialRoute();
@@ -300,6 +303,19 @@ function updateBookmark() {
   button.setAttribute('aria-pressed', String(saved));
   button.setAttribute('aria-label', saved ? '管理收藏' : '收藏词条');
   button.innerHTML = bookmarkLabel(saved);
+}
+
+function syncPaletteOptions() {
+  const current = themes.current();
+  for (const option of themeDialog.querySelectorAll('input[name="palette"]')) {
+    option.checked = option.value === current;
+  }
+}
+
+function openPalettePicker() {
+  syncPaletteOptions();
+  themeDialog.showModal();
+  themeDialog.querySelector('input:checked')?.focus();
 }
 
 function dialogHeader(title) {
@@ -488,6 +504,7 @@ document.addEventListener('click', event => {
   if (!button) return;
   switch (button.dataset.action) {
     case 'settings': settings.showModal(); break;
+    case 'theme': openPalettePicker(); break;
     case 'bookmark': chooseFolders(); break;
     case 'share': shareEntry(); break;
     case 'speak': speak(button.dataset.speech); break;
@@ -520,7 +537,7 @@ document.addEventListener('click', event => {
 });
 
 document.addEventListener('keydown', event => {
-  if (event.isComposing || settings.open || libraryDialog.open) return;
+  if (event.isComposing || settings.open || libraryDialog.open || themeDialog.open) return;
   const shortcut = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k';
   const slash = event.key === '/' && !event.target.closest('input, textarea, select, [contenteditable]');
   if (!shortcut && !slash) return;
@@ -553,5 +570,15 @@ async function loadStatus() {
 }
 
 document.querySelectorAll('[data-icon]').forEach(element => { element.innerHTML = icon(element.dataset.icon); });
+$('palette-options').insertAdjacentHTML('beforeend', themes.palettes.map(palette => `<label class="palette-option">
+  <span class="palette-swatch" data-palette="${escapeHtml(palette.id)}" aria-hidden="true"></span>
+  <span>${escapeHtml(palette.name)}</span>
+  <input type="radio" name="palette" value="${escapeHtml(palette.id)}">
+</label>`).join(''));
+document.addEventListener('woji-theme-change', syncPaletteOptions);
+themeDialog.addEventListener('change', event => {
+  if (!event.target.matches('input[name="palette"]')) return;
+  if (!themes.choose(event.target.value)) toast('配色已应用。浏览器存储不可用，本次选择仅保留在当前会话。');
+});
 loadStatus();
 renderRoute();

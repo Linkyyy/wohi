@@ -5,6 +5,7 @@ const icons = {
   chevron: '<path d="m9 6 6 6-6 6"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
   bookmark: '<path d="M6 5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4-6 4z"/>',
+  palette: '<path d="M12 3a9 9 0 0 0 0 18h1a2 2 0 0 0 1.4-3.4 1.2 1.2 0 0 1 .9-2.1h2.2A3.5 3.5 0 0 0 21 12a9 9 0 0 0-9-9Z"/><circle cx="7.6" cy="11" r=".75" fill="currentColor"/><circle cx="10" cy="7.9" r=".75" fill="currentColor"/><circle cx="14.3" cy="7.9" r=".75" fill="currentColor"/><circle cx="17" cy="11" r=".75" fill="currentColor"/>',
   settings: '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5" fill="var(--surface)"/><circle cx="15" cy="17" r="2.5" fill="var(--surface)"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
   database: '<ellipse cx="12" cy="5" rx="7" ry="3"/><path d="M5 5v7c0 1.7 3.1 3 7 3s7-1.3 7-3V5M5 12v7c0 1.7 3.1 3 7 3s7-1.3 7-3v-7"/>',

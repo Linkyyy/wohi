@@ -1,25 +1,27 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="mono">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f7f9f6">
-  <meta name="description" content="Lexicon 英汉词典。查询英语单词和短语，查看双语释义、音标和例句。">
-  <title>Lexicon 英汉词典</title>
-  <link rel="icon" href="/favicon.ico">
+  <meta name="theme-color" content="#f7f7f7">
+  <meta name="description" content="woji 英汉词典。查询英语单词和短语，查看双语释义、音标和例句。">
+  <meta property="og:site_name" content="woji">
+  <title>woji</title>
+  <link rel="icon" href="/favicon.ico?v=woji">
+  <script src="/theme.js"></script>
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body data-page="home">
   <header class="masthead">
     <div class="frame masthead-inner">
-      <a class="brand" href="/" data-nav aria-label="Lexicon 查词首页">
-        <span class="brand-mark" aria-hidden="true">L</span>
-        <span class="brand-name" lang="en">Lexicon</span>
+      <a class="brand" href="/" data-nav aria-label="woji 查词首页">
+        <span class="brand-name" lang="en">woji</span>
       </a>
       <nav class="navigation" aria-label="主要导航">
         <a class="nav-link" id="search-nav" href="/" data-nav aria-current="page"><span data-icon="search"></span>查词</a>
         <a class="nav-link" id="favorites-nav" href="/favorites" data-nav><span data-icon="bookmark"></span>生词本<span id="saved-count" class="nav-count" hidden></span></a>
+        <button class="nav-link" type="button" data-action="theme" aria-haspopup="dialog" aria-controls="theme-dialog"><span data-icon="palette"></span>配色</button>
         <button class="icon-button settings-trigger" type="button" data-action="settings" aria-label="AI 设置" title="AI 设置"><span data-icon="settings"></span></button>
       </nav>
     </div>
@@ -36,6 +38,17 @@
     </div>
   </footer>
 
+  <dialog class="dialog" id="theme-dialog" aria-labelledby="theme-heading">
+    <form method="dialog" class="dialog-header">
+      <h2 id="theme-heading">配色</h2>
+      <button class="icon-button" type="submit" aria-label="关闭配色"><span data-icon="close"></span></button>
+    </form>
+    <div class="dialog-content">
+      <fieldset class="palette-options" id="palette-options">
+        <legend class="visually-hidden">选择配色</legend>
+      </fieldset>
+    </div>
+  </dialog>
   <dialog class="dialog settings-dialog" id="settings-dialog" aria-labelledby="settings-heading">
     <form method="dialog" class="dialog-header">
       <h2 id="settings-heading">DeepSeek 设置</h2>

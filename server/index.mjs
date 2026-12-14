@@ -13,6 +13,7 @@ const ASSETS = new Map([
   ['/results', PAGE],
   ['/favorites', PAGE],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
+  ['/theme.js', ['theme.js', 'text/javascript; charset=utf-8']],
   ['/ui.js', ['ui.js', 'text/javascript; charset=utf-8']],
   ['/search-box.js', ['search-box.js', 'text/javascript; charset=utf-8']],
   ['/favorites.js', ['favorites.js', 'text/javascript; charset=utf-8']],
@@ -60,5 +61,5 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const port = Number(process.env.PORT || 3000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid PORT');
   const host = process.env.HOST || '0.0.0.0';
-  createApp().listen(port, host, () => console.log(`Lexicon is listening on ${host}:${port}`));
+  createApp().listen(port, host, () => console.log(`woji is listening on ${host}:${port}`));
 }
