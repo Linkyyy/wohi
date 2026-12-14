@@ -11,6 +11,7 @@ const $ = id => document.getElementById(id);
 const app = $('app');
 const settings = $('settings-dialog');
 const libraryDialog = $('library-dialog');
+const accountDialog = $('account-dialog');
 const themes = globalThis.wojiTheme;
 
 let storage;
@@ -309,6 +310,7 @@ function renderRoute() {
   disconnectSearch = null;
   if (libraryDialog.open) libraryDialog.close();
   if (settings.open) settings.close();
+  if (accountDialog.open) accountDialog.close();
   result = null;
   $('announcement').textContent = '';
   const url = initialRoute();
@@ -599,7 +601,7 @@ document.addEventListener('click', async event => {
 });
 
 document.addEventListener('keydown', event => {
-  if (event.isComposing || settings.open || libraryDialog.open) return;
+  if (event.isComposing || settings.open || libraryDialog.open || accountDialog.open) return;
   const shortcut = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k';
   const slash = event.key === '/' && !event.target.closest('input, textarea, select, [contenteditable]');
   if (!shortcut && !slash) return;

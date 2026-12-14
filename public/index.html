@@ -23,7 +23,11 @@
         <a class="nav-link" id="search-nav" href="/" data-nav aria-current="page"><span data-icon="search"></span>查词</a>
         <a class="nav-link" id="favorites-nav" href="/favorites" data-nav><span data-icon="bookmark"></span>生词本<span id="saved-count" class="nav-count" hidden></span></a>
         <button class="nav-link" type="button" data-action="settings" aria-haspopup="dialog" aria-controls="settings-dialog"><span data-icon="settings"></span>设置</button>
-        <button class="nav-link" id="account-button" type="button" aria-haspopup="dialog" aria-controls="account-dialog">登录</button>
+        <button class="nav-link account-button" id="account-button" type="button" aria-haspopup="dialog" aria-controls="account-dialog" aria-expanded="false">
+          <span id="account-button-icon" data-icon="user"></span>
+          <span id="account-button-avatar" class="account-avatar account-avatar-small" aria-hidden="true" hidden></span>
+          <span id="account-button-label">登录</span>
+        </button>
       </nav>
     </div>
   </header>
@@ -50,30 +54,48 @@
     </div>
   </dialog>
   <dialog class="dialog" id="library-dialog" aria-labelledby="library-dialog-title"></dialog>
-  <dialog class="dialog" id="account-dialog" aria-labelledby="account-heading">
-    <form method="dialog" class="dialog-header">
-      <h2 id="account-heading">账号</h2>
-      <button class="icon-button" type="submit" aria-label="关闭账号"><span data-icon="close"></span></button>
+  <dialog class="dialog account-dialog" id="account-dialog" aria-labelledby="account-heading">
+    <form method="dialog" class="account-dismiss">
+      <button class="icon-button" type="submit" aria-label="关闭账号" autofocus><span data-icon="close"></span></button>
     </form>
-    <div class="dialog-content">
-      <p id="account-message" role="status"></p>
+    <div class="account-content">
+      <header class="account-heading">
+        <div class="account-mark" id="account-mark" data-icon="user"></div>
+        <h2 id="account-heading" tabindex="-1"><span id="account-title">登录</span> <span id="account-wordmark" class="account-wordmark" lang="en">Wohi</span></h2>
+        <p id="account-intro">登录后，可在多台设备查看你的生词本。</p>
+      </header>
+      <p id="account-message" class="account-message" role="status"></p>
       <form id="account-login" class="account-fields">
-        <label class="name-field">用户名
-          <input class="name-input" name="username" autocomplete="username" pattern="[A-Za-z0-9][A-Za-z0-9._\-]{2,31}" maxlength="32" required>
-        </label>
-        <label class="name-field">密码
-          <input class="name-input" name="password" type="password" autocomplete="current-password" minlength="10" maxlength="128" required>
-        </label>
-        <div class="account-actions">
-          <button class="primary-button" type="submit" value="login">登录</button>
-          <button class="button secondary-button" type="submit" value="register">注册</button>
+        <div class="account-modes" role="group" aria-label="账号操作">
+          <button type="button" data-account-mode="login" aria-pressed="true">登录</button>
+          <button type="button" data-account-mode="register" aria-pressed="false">注册</button>
         </div>
+        <div class="account-field">
+          <label for="account-username">用户名</label>
+          <input id="account-username" class="name-input" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="输入用户名" pattern="[A-Za-z0-9][A-Za-z0-9._\-]{2,31}" maxlength="32" required>
+          <p id="account-username-hint" class="account-hint" hidden>3–32 位字母、数字、点、连字符或下划线。</p>
+        </div>
+        <div class="account-field">
+          <label for="account-password">密码</label>
+          <div class="account-password">
+            <input id="account-password" class="name-input" name="password" type="password" autocomplete="current-password" placeholder="输入密码" minlength="10" maxlength="128" required>
+            <button class="account-password-toggle" id="account-password-toggle" type="button" aria-controls="account-password" aria-label="显示密码">显示</button>
+          </div>
+        </div>
+        <button class="primary-button account-submit" id="account-submit" type="submit">
+          <span id="account-submit-label">登录</span><span data-icon="arrow-right"></span>
+        </button>
       </form>
-      <section id="account-profile" class="account-fields" hidden>
-        <p id="account-user"></p>
-        <p>收藏夹会随账号在设备之间同步。</p>
+      <section id="account-profile" class="account-profile" aria-label="账号信息" hidden>
+        <div class="account-identity">
+          <span id="account-profile-avatar" class="account-avatar" aria-hidden="true"></span>
+          <div>
+            <p class="account-user" id="account-user"></p>
+            <p class="account-hint">收藏夹会随账号在设备之间同步。</p>
+          </div>
+        </div>
         <div class="account-actions">
-          <button class="button secondary-button" id="account-merge" type="button">合并本机收藏</button>
+          <button class="primary-button" id="account-merge" type="button"><span data-icon="bookmark"></span>合并本机收藏</button>
           <button class="button secondary-button" id="account-logout" type="button">退出登录</button>
         </div>
       </section>

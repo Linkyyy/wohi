@@ -4,12 +4,14 @@ async function api(path, method = 'GET', body) {
   const response = await fetch(path, {
     method, headers: body ? { 'Content-Type': 'application/json' } : {},
     body: body ? JSON.stringify(body) : undefined
+  }).catch(() => {
+    throw new Error('无法连接账号服务，请检查网络后重试。');
   });
-  const data = await response.json();
-  if (!response.ok) {
-    const error = new Error(data.message || '同步失败，请重试。');
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) {
+    const error = new Error(data?.message || '账号服务暂不可用，请稍后重试。');
     error.status = response.status;
-    error.code = data.code;
+    error.code = data?.code;
     throw error;
   }
   return data;
@@ -18,8 +20,13 @@ async function api(path, method = 'GET', body) {
 export function connectAccount(guest, onLibrary, onMessage) {
   const $ = id => document.getElementById(id);
   const dialog = $('account-dialog');
+  const dismiss = dialog.querySelector('.account-dismiss button');
   const accountButton = $('account-button');
   const form = $('account-login');
+  const usernameField = $('account-username');
+  const password = $('account-password');
+  const passwordToggle = $('account-password-toggle');
+  const modeButtons = [...form.querySelectorAll('[data-account-mode]')];
   const profile = $('account-profile');
   const status = $('account-message');
   const merge = $('account-merge');
@@ -28,16 +35,45 @@ export function connectAccount(guest, onLibrary, onMessage) {
   let available = true;
   let version = -1;
   let busy = false;
+  let mode = 'login';
+  let pendingLabel = '';
 
-  function render(message = '') {
-    accountButton.textContent = username ? '账号' : '登录';
-    form.hidden = Boolean(username);
-    profile.hidden = !username;
+  function render(message = '', tone = 'info') {
+    const signedIn = Boolean(username);
+    const registering = mode === 'register';
+    const avatar = username?.charAt(0).toUpperCase() ?? '';
+    accountButton.dataset.signedIn = String(signedIn);
+    $('account-button-label').textContent = signedIn ? '账号' : '登录';
+    $('account-button-icon').hidden = signedIn;
+    $('account-button-avatar').hidden = !signedIn;
+    $('account-button-avatar').textContent = avatar;
+    $('account-profile-avatar').textContent = avatar;
+    $('account-title').textContent = signedIn ? '我的账号' : registering ? '注册' : '登录';
+    $('account-wordmark').hidden = signedIn;
+    $('account-mark').hidden = signedIn;
+    $('account-intro').hidden = signedIn;
+    $('account-submit-label').textContent = pendingLabel || (registering ? '创建账号' : '登录');
+    $('account-username-hint').hidden = !registering;
+    if (registering) usernameField.setAttribute('aria-describedby', 'account-username-hint');
+    else usernameField.removeAttribute('aria-describedby');
+    password.autocomplete = registering ? 'new-password' : 'current-password';
+    password.placeholder = registering ? '至少 10 个字符' : '输入密码';
+    for (const button of modeButtons) button.setAttribute('aria-pressed', String(button.dataset.accountMode === mode));
+    form.hidden = signedIn;
+    form.setAttribute('aria-busy', String(busy));
+    profile.hidden = !signedIn;
     $('account-user').textContent = username ?? '';
     status.textContent = message || (!available ? '账号同步尚未启用。' : '');
+    status.dataset.tone = tone;
     for (const control of form.elements) control.disabled = busy || !available;
     merge.disabled = busy || !guest.count() && guest.folders().length === 1;
     logout.disabled = busy;
+  }
+
+  function showPassword(visible) {
+    password.type = visible ? 'text' : 'password';
+    passwordToggle.textContent = visible ? '隐藏' : '显示';
+    passwordToggle.setAttribute('aria-label', visible ? '隐藏密码' : '显示密码');
   }
 
   function signedOut() {
@@ -68,18 +104,24 @@ export function connectAccount(guest, onLibrary, onMessage) {
     render();
   }
 
-  async function run(action) {
+  async function run(action, progress = '') {
     if (busy) return;
     busy = true;
+    pendingLabel = progress;
     render();
     let message;
+    let tone;
     try {
       message = await action();
     } catch (error) {
       message = error.message;
+      tone = 'error';
     } finally {
       busy = false;
-      render(message);
+      pendingLabel = '';
+      render(message, tone);
+      if (dialog.open && !usernameField.disabled && !username
+        && document.activeElement === dismiss && !matchMedia('(pointer: coarse)').matches) usernameField.focus();
     }
   }
 
@@ -103,18 +145,38 @@ export function connectAccount(guest, onLibrary, onMessage) {
     guest.refresh();
     render();
     dialog.showModal();
+    accountButton.setAttribute('aria-expanded', 'true');
     run(refresh);
   });
 
+  dialog.addEventListener('close', () => {
+    accountButton.setAttribute('aria-expanded', 'false');
+    form.reset();
+    mode = 'login';
+    showPassword(false);
+    render();
+  });
+
+  for (const button of modeButtons) {
+    button.addEventListener('click', () => {
+      mode = button.dataset.accountMode;
+      showPassword(false);
+      render();
+    });
+  }
+  passwordToggle.addEventListener('click', () => showPassword(password.type === 'password'));
+
   form.addEventListener('submit', event => {
     event.preventDefault();
-    const { username, password } = Object.fromEntries(new FormData(form));
+    const data = { ...Object.fromEntries(new FormData(form)), mode };
     run(async () => {
-      await api('/api/session', 'POST', { username, password, mode: event.submitter?.value ?? 'login' });
+      await api('/api/session', 'POST', data);
       form.reset();
+      showPassword(false);
       await refresh();
-      return '已登录。';
-    });
+      if (dialog.open) $('account-heading').focus();
+      return data.mode === 'register' ? '账号已创建，收藏夹已启用同步。' : '';
+    }, mode === 'register' ? '正在创建…' : '正在登录…');
   });
 
   logout.addEventListener('click', () => run(async () => {
