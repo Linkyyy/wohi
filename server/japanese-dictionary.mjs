@@ -33,9 +33,10 @@ function wordsIndexed(item, corpus) {
       readings,
       romaji,
       pos: item.pos ?? '',
+      levels: item.levels ?? [],
       meanings,
       examples: item.examples ?? [],
-      related: item.related ?? [],
+      related: (item.related ?? []).map(value => typeof value === 'string' ? { word: value } : value),
       origin: 'local',
       corpus
     }
@@ -56,6 +57,7 @@ function matchScore(row, exact, key) {
 
 export function loadJapaneseDictionary(custom = []) {
   const featured = JSON.parse(readFileSync(new URL('../data/japanese-featured.json', import.meta.url), 'utf8'));
+  const study = JSON.parse(readFileSync(new URL('../data/japanese-study.json', import.meta.url), 'utf8'));
   const compressed = readFileSync(new URL('../data/japanese.json.gz', import.meta.url));
   const data = JSON.parse(gunzipSync(compressed).toString('utf8'));
   const rows = [];
@@ -66,12 +68,33 @@ export function loadJapaneseDictionary(custom = []) {
     rows.push(row);
     byWord.set(row.exact, row.entry);
   }
-  for (const item of custom) add(item, 'imported');
-  for (const item of featured) add(item, 'ja-featured');
-  for (const [word, readings, glosses, parts] of data) {
-    const key = normalizeQuery(word);
-    if (byWord.has(key)) continue;
-    add({ word, readings, glosses, pos: parts.join(' / ') }, 'zh-ja-dict');
+  const metadata = new Map(data.map(([word, readings, glosses, parts, relations = [], examples = [], levels = []]) => [
+    normalizeQuery(word),
+    { word, readings, glosses, pos: parts.join(' / '), levels,
+      related: relations.map(([word, type]) => ({ word, type })),
+      examples: examples.map(([ja, en, id]) => ({ ja, en, source: 'tatoeba', sourceId: id })) }
+  ]));
+  function addSupplement(item, corpus) {
+    const base = metadata.get(normalizeQuery(item.word));
+    const note = study[item.word];
+    const examples = [...(note?.examples ?? []), ...(item.examples ?? []), ...(base?.examples ?? [])];
+    const relations = [...(note?.related ?? []), ...(item.related ?? []), ...(base?.related ?? [])].map(value =>
+      typeof value === 'string' ? { word: value } : value);
+    const typed = new Set(relations.filter(value => value.type).map(value => value.word));
+    add({
+      ...item,
+      pos: item.pos && corpus === 'imported' ? item.pos : base?.pos || item.pos,
+      levels: item.levels?.length ? item.levels : base?.levels,
+      examples: [...new Map(examples.reverse().map(value => [value.ja, value])).values()].reverse().slice(0, 3),
+      related: [...new Map(relations.filter(value => value.type || !typed.has(value.word))
+        .map(value => [value.word + ':' + (value.type ?? ''), value])).values()].slice(0, 12)
+    }, corpus);
+  }
+  for (const item of custom) addSupplement(item, 'imported');
+  for (const item of featured) addSupplement(item, 'ja-featured');
+  for (const item of metadata.values()) {
+    if (study[item.word]) addSupplement({ ...item, examples: [], related: [] }, 'zh-ja-dict');
+    else add(item, 'zh-ja-dict');
   }
 
   function matches(query) {
@@ -90,7 +113,7 @@ export function loadJapaneseDictionary(custom = []) {
     count: rows.length,
     exportEntries: () => rows.map(({ entry, aliases, glosses }) => ({
       word: entry.word, readings: entry.readings, romaji: entry.romaji, pos: entry.pos,
-      meanings: entry.meanings, examples: entry.examples, related: entry.related, aliases, glosses
+      meanings: entry.meanings, examples: entry.examples, related: entry.related, levels: entry.levels, aliases, glosses
     })),
     suggest(query) {
       const results = matches(query);
@@ -103,9 +126,9 @@ export function loadJapaneseDictionary(custom = []) {
       const results = matches(query);
       const entries = results.slice(0, 24).map(({ entry }) => ({
         ...entry,
-        related: entry.related.map(word => {
-          const other = byWord.get(normalizeQuery(word));
-          return other ? { word: other.word, zh: other.meanings[0].zh } : { word };
+        related: entry.related.map(item => {
+          const other = byWord.get(normalizeQuery(item.word));
+          return other ? { ...item, word: other.word, zh: other.meanings[0].zh } : item;
         })
       }));
       return { entries, total: results.length };

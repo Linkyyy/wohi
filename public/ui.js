@@ -111,7 +111,12 @@ function entryExamples(entry, language) {
   return `<section class="entry-section" aria-labelledby="examples-heading">
     <h2 id="examples-heading">双语例句</h2>
     <ol class="example-list">${entry.examples.map(example => `<li class="example">
-      <div><p class="example-original" lang="${language}">${escapeHtml(example[language])}</p><p class="example-zh">${escapeHtml(example.zh)}</p></div>
+      <div><p class="example-original" lang="${language}">${escapeHtml(example[language])}</p>
+        ${example.zh ? `<p class="example-zh">${escapeHtml(example.zh)}</p>`
+          : example.en ? `<p class="example-zh" lang="en">${escapeHtml(example.en)}</p>` : ''}
+        ${example.source === 'tatoeba' && /^\d{1,20}$/.test(example.sourceId ?? '')
+          ? `<a class="example-source" href="https://tatoeba.org/en/sentences/show/${example.sourceId}" target="_blank" rel="noopener noreferrer">Tatoeba</a>` : ''}
+      </div>
       ${iconButton('speak', '播放例句', 'speaker', `data-language="${language}" data-speech="${escapeHtml(example[language])}"`)}
     </li>`).join('')}</ol>
   </section>`;
@@ -119,9 +124,19 @@ function entryExamples(entry, language) {
 
 function entryRelated(entry, language) {
   if (!entry.related?.length) return '';
+  const labels = { antonym: '反义词', variant: '异体写法', synonym: '近义词', collocation: '常见搭配', see_also: '参照词' };
+  const groups = new Map();
+  for (const item of entry.related) {
+    const label = language === 'ja' ? (Object.hasOwn(labels, item.type) ? labels[item.type] : '其他关联') : '';
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push(item);
+  }
   return `<section class="entry-section" aria-labelledby="related-heading">
     <h2 id="related-heading">关联词</h2>
-    <div class="word-chips">${entry.related.map(item => `<a class="chip" data-nav href="${escapeHtml(resultPath(item.word, { language }))}" lang="${language}" title="${escapeHtml(item.zh)}">${escapeHtml(item.word)}${icon('arrow-right')}</a>`).join('')}</div>
+    ${[...groups].map(([label, items]) => `<div class="relation-group">
+      ${label ? `<h3>${label}</h3>` : ''}
+      <div class="word-chips">${items.map(item => `<a class="chip" data-nav href="${escapeHtml(resultPath(item.word, { language }))}" lang="${language}" title="${escapeHtml(item.zh)}">${escapeHtml(item.word)}${icon('arrow-right')}</a>`).join('')}</div>
+    </div>`).join('')}
   </section>`;
 }
 
@@ -130,6 +145,8 @@ export function renderEntry(entry, source, saved) {
   const pos = String(entry.pos ?? '').split(' / ').map(tag => posLabels[tag] ?? tag).filter(Boolean).join(' / ');
   const longWord = entry.word.split(/[\s-]+/).some(part => part.length >= 15);
   const spoken = entry.readings?.[0] || entry.reading || entry.word;
+  const levels = language === 'ja' && Array.isArray(entry.levels)
+    ? entry.levels.filter(value => typeof value === 'string' && /^N[1-5]$/.test(value)) : [];
   return `<article class="entry-card" aria-labelledby="entry-heading">
     <header class="entry-header">
       <div class="entry-top">
@@ -146,7 +163,9 @@ export function renderEntry(entry, source, saved) {
         ${iconButton('speak', '播放发音', 'speaker', `data-language="${language}" data-speech="${escapeHtml(spoken)}"`)}
       </div>
       <div class="entry-meta">
-        ${pos ? `<span class="entry-badge part-of-speech">${escapeHtml(pos)}</span>` : ''}
+        ${(language === 'ja' ? pos.split(' / ') : [pos]).filter(Boolean).map(label =>
+          `<span class="entry-badge part-of-speech">${escapeHtml(label)}</span>`).join('')}
+        ${levels.length ? `<span class="entry-badge" title="日语能力考试备考词汇分级参考">JLPT ${levels.join(' / ')} 参考</span>` : ''}
         ${sourceLabel(entry, source)}
       </div>
     </header>

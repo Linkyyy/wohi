@@ -37,13 +37,17 @@ function cleanEntry(item, language) {
   if (!meanings.length) throw invalid('词条缺少中文释义。');
   const optional = {
     aliases: list(item.aliases, text => string(text, 160)),
-    related: list(item.related, text => string(text, 160)),
+    related: list(item.related, value => language === 'ja' && typeof value === 'object' && value
+      ? { word: string(value.word, 160), type: string(value.type ?? '', 30) } : string(value, 160)),
     examples: list(item.examples, value => ({
-      [language]: string(value?.[language], 3500), zh: string(value?.zh, 3500)
+      [language]: string(value?.[language], 3500), zh: string(value?.zh ?? '', 3500),
+      ...(language === 'ja' && value?.en ? { en: string(value.en, 3500) } : {}),
+      ...(language === 'ja' && value?.source === 'tatoeba' && /^\d+$/.test(value.sourceId)
+        ? { source: 'tatoeba', sourceId: string(value.sourceId, 20) } : {})
     }))
   };
   return language === 'ja' ? {
-    word, meanings, ...optional, readings: list(item.readings, text => string(text, 160)),
+    word, meanings, ...optional, levels: list(item.levels, level => string(level, 2), 5).filter(level => /^N[1-5]$/.test(level)), readings: list(item.readings, text => string(text, 160)),
     glosses: item.glosses?.length ? list(item.glosses, text => string(text, 6000)) : meanings.map(value => value.zh),
     romaji: string(item.romaji ?? '', 300), pos: string(item.pos ?? '', 300)
   } : {

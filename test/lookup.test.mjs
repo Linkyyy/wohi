@@ -70,6 +70,15 @@ test('Japanese lookup and suggestions support kana, romaji and Chinese independe
     assert.ok(entry.meanings[0].zh);
   }
   assert.equal((await search(app.url, '苹果')).data.entries[0].word, 'apple');
+  const rich = (await search(app.url, '高い', 'ja')).data.entries[0];
+  assert.equal(rich.pos, 'い形容词');
+  assert.deepEqual(rich.levels, ['N5']);
+  assert.ok(rich.related.some(item => item.word === '低い' && item.type === 'antonym'));
+  assert.ok(rich.examples.some(item => item.zh?.includes('高')));
+  assert.ok(rich.examples.some(item => item.source === 'tatoeba' && item.en));
+  const verb = (await search(app.url, '食べる', 'ja')).data.entries[0];
+  assert.equal(verb.pos, '一段动词（他动词）');
+  assert.deepEqual((await search(app.url, '木漏れ日', 'ja')).data.entries[0].levels, []);
 
   const candidates = await fetch(`${app.url}/api/suggestions?${new URLSearchParams({ q: 'たべ', lang: 'ja' })}`);
   assert.ok((await candidates.json()).entries.some(entry => entry.word === '食べる' && entry.reading === 'たべる'));

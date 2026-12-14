@@ -7,3 +7,9 @@
 - 上游 zh-ja-dict 的部分数据源于 MDBG 发布的 CC-CEDICT，版权归属 CC-CEDICT 编辑者及原作者 Paul Andrew Denisowski。[CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict)
 
 补充示例为 woji 整理的常用词释义和双语例句。开源数据中的中文释义为简短译词，可结合语境使用。
+
+
+- 词性、参照词、反义词和异体写法按 JMdict 的词头与读音收录。中文释义和词性来自不同来源，词性标签按词条展示。
+- 日英例句来自 JMdict Examples 中链接的 Tatoeba 例句。保留上游句子 ID 和原文，单条例句的贡献者及许可见链接中的来源页。[JMdict Examples](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project) · [Tatoeba 许可说明](https://tatoeba.org/en/terms_of_use)
+- JLPT 备考等级来自 Jonathan Waller 的 Tanos 社区词表（Creative Commons Attribution），使用 Bluskyo 整理的定版 JSON。仅匹配同词头且读音一致的记录，保留匹配到的等级。[Tanos JLPT 词表](https://www.tanos.co.uk/jlpt/) · [固定数据版本](https://github.com/Bluskyo/JLPT_Vocabulary/tree/4358f932937ad0232194a36e9f4f875094910c6b)
+- `japanese-study.json` 提供 Wohi 编写的常用词中日例句与关联词，遵循 CC BY-SA 4.0。

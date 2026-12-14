@@ -115,18 +115,21 @@ curl --fail --location \
 python3 scripts/import-ecdict.py /tmp/lexicon-ecdict.csv
 ```
 
-日汉词库共 38,567 个词条，使用 zh-ja-dict 的中文译词与 JMdict 的假名和词性。导入脚本排除了上游标记为存疑和没有译词的记录。新增的常用词示例单独保存在 [data/japanese-featured.json](data/japanese-featured.json)。[日语数据来源和许可](data/SOURCES-Japanese.md)
+日汉词库共 38,567 个词条，使用 zh-ja-dict 的中文译词与 JMdict 的假名、词性、关联词和例句。例句保留原有译文，有中文时优先显示中文。JLPT 等级来自 Tanos 社区词表，按词头和读音匹配，仅供备考参考。导入脚本排除了上游标记为存疑和没有译词的记录。新增的常用词示例单独保存在 [data/japanese-featured.json](data/japanese-featured.json)。[日语数据来源和许可](data/SOURCES-Japanese.md)
 
-重建日汉数据时，下载固定版本的两份来源，再运行导入脚本。脚本会核对校验和。
+重建日汉数据时，下载下方固定版本的数据，再运行导入脚本。脚本会核对校验和。
 
 ```sh
 curl --fail --location \
   https://raw.githubusercontent.com/inakaegg/zh-ja-dict/1c0898aa2519e333250bcdbdf90b18f3ebdfa26e/data/ja-zh/glosses.jsonl \
   --output /tmp/woji-ja-glosses.jsonl
 curl --fail --location \
-  'https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261208010459/jmdict-eng-3.6.2+20261208010459.json.tgz' \
-  --output /tmp/woji-jmdict-eng.tgz
-python3 scripts/import-japanese.py /tmp/woji-ja-glosses.jsonl /tmp/woji-jmdict-eng.tgz
+  'https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261208010459/jmdict-examples-eng-3.6.2%2B20261208010459.json.tgz' \
+  --output /tmp/wohi-ja-examples.tgz
+curl --fail --location \
+  https://raw.githubusercontent.com/Bluskyo/JLPT_Vocabulary/4358f932937ad0232194a36e9f4f875094910c6b/data/vocab/results/JLPT_vocab_ALL.json \
+  --output /tmp/wohi-jlpt.json
+python3 scripts/import-japanese.py /tmp/woji-ja-glosses.jsonl /tmp/wohi-ja-examples.tgz /tmp/wohi-jlpt.json
 ```
 
 界面使用 Source Serif 4 字体。[字体许可](public/assets/LICENSE-SourceSerif4.txt)

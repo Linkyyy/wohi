@@ -1,0 +1,74 @@
+{
+  "走る": {
+    "examples": [{"ja":"毎朝、公園を三十分走ります。","zh":"我每天早上在公园跑三十分钟。"}],
+    "related": [{"word":"歩く","type":"see_also"}]
+  },
+  "歩く": {
+    "examples": [{"ja":"駅まで十分ほど歩きます。","zh":"步行到车站大约要十分钟。"}],
+    "related": [{"word":"走る","type":"see_also"}]
+  },
+  "高い": {
+    "examples": [{"ja":"あの山はこの山より高いです。","zh":"那座山比这座山高。"},{"ja":"この店のコーヒーは少し高いです。","zh":"这家店的咖啡有点贵。"}],
+    "related": [{"word":"安い","type":"antonym"}]
+  },
+  "安い": {
+    "examples": [{"ja":"このスーパーでは野菜が安いです。","zh":"这家超市的蔬菜很便宜。"}],
+    "related": [{"word":"高い","type":"antonym"}]
+  },
+  "開く": {
+    "examples": [{"ja":"この店は朝九時に開きます。","zh":"这家店早上九点开门。"},{"ja":"教科書の十ページを開いてください。","zh":"请翻开课本第十页。"}],
+    "related": [{"word":"開ける","type":"see_also"},{"word":"閉じる","type":"antonym"}]
+  },
+  "開ける": {
+    "examples": [{"ja":"暑いので、窓を開けてもいいですか。","zh":"有点热，我可以开窗吗？"}],
+    "related": [{"word":"開く","type":"see_also"},{"word":"閉める","type":"antonym"}]
+  },
+  "閉める": {
+    "examples": [{"ja":"部屋を出るときはドアを閉めてください。","zh":"离开房间时请关门。"}],
+    "related": [{"word":"開ける","type":"antonym"}]
+  },
+  "図書館": {
+    "examples": [{"ja":"昨日、図書館で日本語の本を借りました。","zh":"我昨天在图书馆借了一本日语书。"}],
+    "related": [{"word":"本を借りる","type":"collocation"},{"word":"書店","type":"see_also"}]
+  },
+  "飲む": {
+    "examples": [{"ja":"食事の後で薬を飲んでください。","zh":"请在饭后服药。"}],
+    "related": [{"word":"薬を飲む","type":"collocation"}]
+  },
+  "聞く": {
+    "examples": [{"ja":"通勤中にラジオを聞きます。","zh":"我上班路上会听广播。"},{"ja":"道が分からなければ、駅員に聞いてみてください。","zh":"要是不认识路，可以问问车站工作人员。"}],
+    "related": [{"word":"聴く","type":"see_also"},{"word":"尋ねる","type":"synonym"}]
+  },
+  "見る": {
+    "examples": [{"ja":"週末に友だちと映画を見に行きました。","zh":"周末我和朋友一起去看了电影。"}],
+    "related": [{"word":"観る","type":"see_also"},{"word":"映画を見る","type":"collocation"}]
+  },
+  "読む": {
+    "examples": [{"ja":"電車の中で新聞を読みます。","zh":"我会在电车上看报纸。"}],
+    "related": [{"word":"新聞を読む","type":"collocation"}]
+  },
+  "買う": {
+    "examples": [{"ja":"帰りに駅前の店でパンを買いました。","zh":"回去路上，我在车站前的店里买了面包。"}],
+    "related": [{"word":"売る","type":"antonym"}]
+  },
+  "忙しい": {
+    "examples": [{"ja":"今週は仕事が忙しくて、あまり休めません。","zh":"这周工作很忙，没怎么能休息。"}],
+    "related": [{"word":"暇","type":"antonym"}]
+  },
+  "静か": {
+    "examples": [{"ja":"この辺りは夜になると静かです。","zh":"这一带到了晚上就很安静。"}],
+    "related": [{"word":"騒がしい","type":"antonym"},{"word":"静かな場所","type":"collocation"}]
+  },
+  "便利": {
+    "examples": [{"ja":"家の近くに駅があるので、とても便利です。","zh":"家附近有车站，所以非常方便。"}],
+    "related": [{"word":"不便","type":"antonym"}]
+  },
+  "始める": {
+    "examples": [{"ja":"来月から日本語の勉強を始めます。","zh":"我从下个月开始学日语。"}],
+    "related": [{"word":"始まる","type":"see_also"},{"word":"終える","type":"antonym"}]
+  },
+  "始まる": {
+    "examples": [{"ja":"会議は午後二時に始まります。","zh":"会议下午两点开始。"}],
+    "related": [{"word":"始める","type":"see_also"},{"word":"終わる","type":"antonym"}]
+  }
+}

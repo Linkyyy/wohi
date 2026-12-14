@@ -51,15 +51,21 @@ function savedEntry(raw, fallback) {
     corpus: typeof raw.corpus === 'string' ? raw.corpus.slice(0, 50) : 'favorites-import',
     phonetic: typeof raw.phonetic === 'string' ? raw.phonetic.slice(0, 160) : '',
     pos: typeof raw.pos === 'string' ? raw.pos.slice(0, 80) : '',
+    levels: Array.isArray(raw.levels) ? raw.levels.filter(level => typeof level === 'string' && /^N[1-5]$/.test(level)).slice(0, 5) : [],
     romaji: typeof raw.romaji === 'string' ? raw.romaji.slice(0, 160) : '',
     readings: Array.isArray(raw.readings) ? raw.readings.filter(item => typeof item === 'string').slice(0, 30) : [],
     english: Array.isArray(raw.english)
       ? raw.english.filter(item => typeof item === 'string' && item.trim()).slice(0, 100).map(item => item.slice(0, 6000)) : [],
     examples: Array.isArray(raw.examples)
-      ? raw.examples.filter(item => typeof item?.[language] === 'string' && item[language] && typeof item.zh === 'string' && item.zh)
-        .slice(0, 20).map(item => ({ [language]: item[language].slice(0, 3500), zh: item.zh.slice(0, 3500) })) : [],
+      ? raw.examples.filter(item => typeof item?.[language] === 'string' && item[language] && ((typeof item.zh === 'string' && item.zh) || language === 'ja' && typeof item.en === 'string' && item.en))
+        .slice(0, 20).map(item => ({
+          [language]: item[language].slice(0, 3500), zh: typeof item.zh === 'string' ? item.zh.slice(0, 3500) : '',
+          ...(language === 'ja' && typeof item.en === 'string' ? { en: item.en.slice(0, 3500) } : {}),
+          ...(item.source === 'tatoeba' && typeof item.sourceId === 'string' && /^\d{1,20}$/.test(item.sourceId)
+            ? { source: 'tatoeba', sourceId: item.sourceId } : {})
+        })) : [],
     related: Array.isArray(raw.related) ? raw.related.filter(item => typeof item?.word === 'string' && item.word)
-      .slice(0, 40).map(item => ({ word: item.word.slice(0, 180), zh: typeof item.zh === 'string' ? item.zh.slice(0, 1000) : '' })) : []
+      .slice(0, 40).map(item => ({ word: item.word.slice(0, 180), zh: typeof item.zh === 'string' ? item.zh.slice(0, 1000) : '', type: typeof item.type === 'string' ? item.type.slice(0, 30) : '' })) : []
   };
 }
 
