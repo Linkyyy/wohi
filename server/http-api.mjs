@@ -40,13 +40,21 @@ async function readJson(request) {
 
 export async function serveDictionaryApi(request, response, dictionary, route) {
   try {
-    const pathname = route ?? new URL(request.url, 'http://localhost').pathname;
+    const url = new URL(request.url, 'http://localhost');
+    const pathname = route ?? url.pathname;
     if (pathname === '/api/info') {
       if (request.method !== 'GET') {
         response.setHeader('Allow', 'GET');
         return sendJson(response, 405, { code: 'method_not_allowed', message: '请使用 GET 请求。' });
       }
       return sendJson(response, 200, { entries: dictionary.count, aiConfigured: dictionary.aiConfigured });
+    }
+    if (pathname === '/api/suggestions') {
+      if (request.method !== 'GET') {
+        response.setHeader('Allow', 'GET');
+        return sendJson(response, 405, { code: 'method_not_allowed', message: '请使用 GET 请求。' });
+      }
+      return sendJson(response, 200, dictionary.suggest(url.searchParams.get('q')));
     }
     if (pathname === '/api/lookup') {
       if (request.method !== 'POST') {

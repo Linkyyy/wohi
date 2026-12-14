@@ -2,6 +2,10 @@
 
 用英语单词、短语、常见词形或中文关键词检索。查看音标和英汉释义，在支持英语语音的浏览器中播放发音，并将词条存入本机浏览器的生词本。精选词条和 DeepSeek 生成的词条提供双语例句。
 
+在首页输入词语时可预览本地词库候选。可用方向键和回车选择，也可直接提交查询。结果页有独立地址，找到多个词条时可在候选框中切换。
+
+在词条详情选择「收藏」，可把单词添加到一个或多个收藏夹。生词本支持新建、重命名和删除收藏夹。删除收藏夹时，仅存在于该夹的词条会移到默认收藏夹。旧版收藏会出现在默认收藏夹。收藏保存在当前浏览器中。
+
 ## 启动
 
 使用 Node.js 24.5 或以上版本。在本项目目录运行 `npm ci` 和 `npm start`。服务默认监听 3000 端口。运行 `npm test` 可验证本地检索、DeepSeek 接口和缓存。
@@ -42,4 +46,4 @@ curl --fail --location \
 python3 scripts/import-ecdict.py /tmp/lexicon-ecdict.csv
 ```
 
-界面使用 Instrument Serif 字体和生成的树林照片。[字体许可](public/assets/LICENSE-InstrumentSerif.txt)
+界面使用 Instrument Serif 字体。[字体许可](public/assets/LICENSE-InstrumentSerif.txt)

@@ -1,312 +1,218 @@
-const DEFAULT_QUERY = 'serendipity';
-const SAVED_KEY = 'lexicon.saved.v1';
+import { createFavorites, DEFAULT_FOLDER, FAVORITES_KEY } from './favorites.js';
+import { connectSearchBox, searchBox, validatedQuery } from './search-box.js';
+import { bookmarkLabel, escapeHtml, icon, iconButton, renderEntry, resultPath } from './ui.js';
+
 const RECENT_KEY = 'lexicon.recent.v1';
+const sampleQueries = ['serendipity', 'break the ice', '苹果'];
+const $ = id => document.getElementById(id);
+const app = $('app');
+const settings = $('settings-dialog');
+const libraryDialog = $('library-dialog');
 
-const icons = {
-  search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.2 4.2"/>',
-  'arrow-right': '<path d="M4 12h15m-6-6 6 6-6 6"/>',
-  chevron: '<path d="m9 6 6 6-6 6"/>',
-  bookmark: '<path d="M6 5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4-6 4z"/>',
-  settings: '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5" fill="var(--panel)"/><circle cx="15" cy="17" r="2.5" fill="var(--panel)"/>',
-  close: '<path d="m6 6 12 12M18 6 6 18"/>',
-  database: '<ellipse cx="12" cy="5" rx="7" ry="3"/><path d="M5 5v7c0 1.7 3.1 3 7 3s7-1.3 7-3V5M5 12v7c0 1.7 3.1 3 7 3s7-1.3 7-3v-7"/>',
-  related: '<path d="M9 12h6m-7 4H6a4 4 0 0 1 0-8h2m8 0h2a4 4 0 0 1 0 8h-2"/>',
-  history: '<path d="M4 11a8 8 0 1 1 2 6m-2-6V5m0 6h6m2-4v5l3 2"/>',
-  book: '<path d="M5 4h12a2 2 0 0 1 2 2v14H7a3 3 0 0 1-3-3V5a1 1 0 0 1 1-1Zm-1 13a3 3 0 0 1 3-3h12M8 8h7"/>',
-  speaker: '<path d="M4 9v6h4l5 4V5L8 9Zm12 0a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/>',
-  link: '<path d="M10 13.5a3.75 3.75 0 0 0 5.3 0l3.7-3.7a3.75 3.75 0 0 0-5.3-5.3l-1.5 1.5m1.8 4.5a3.75 3.75 0 0 0-5.3 0L5 14.2a3.75 3.75 0 0 0 5.3 5.3l1.5-1.5"/>',
-  sparkles: '<path d="M12 2c0 5.6 3.4 9 9 9-5.6 0-9 3.4-9 9 0-5.6-3.4-9-9-9 5.6 0 9-3.4 9-9Zm7 14v5m-2.5-2.5h5"/>',
-  quote: '<path d="M4 12h6v6H4v-6c0-3 1.6-4.6 4-6m6 6h6v6h-6v-6c0-3 1.6-4.6 4-6"/>',
-  layers: '<path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/>'
-};
-
-const posLabels = {
-  'n.': '名词', 'v.': '动词', 'vi.': '不及物动词', 'vt.': '及物动词', 'adj.': '形容词',
-  'adv.': '副词', 'interj.': '感叹词', 'prep.': '介词', 'pron.': '代词',
-  'conj.': '连词', 'phrase': '短语', 'phr. v.': '动词短语', 'idiom': '习语'
-};
-
-function icon(name) {
-  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] ?? ''}</svg>`;
+let storage;
+try {
+  storage = localStorage;
+} catch {
+  storage = null;
 }
+let recent = readRecent();
+let storageProblem = false;
+const favorites = createFavorites(storage, () => { storageProblem = true; });
 
-const htmlEntities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, character => htmlEntities[character]);
-}
+let page = 'home';
+let folderId = DEFAULT_FOLDER;
+let result = null;
+let lookupRequest;
+let disconnectSearch;
+let modal;
+let toastTimer;
 
-function readList(key) {
+function readRecent() {
   try {
-    const data = JSON.parse(localStorage.getItem(key));
-    return Array.isArray(data) ? data : [];
+    const data = JSON.parse(storage?.getItem(RECENT_KEY) ?? '[]');
+    return Array.isArray(data) ? data.filter(item => typeof item === 'string').slice(0, 6) : [];
   } catch {
     return [];
   }
 }
 
-function storeList(key, values) {
+function saveRecent() {
   try {
-    localStorage.setItem(key, JSON.stringify(values));
+    storage?.setItem(RECENT_KEY, JSON.stringify(recent));
   } catch {
-    // Keep the current session usable when storage is blocked.
+    // Query history can still be used in the current session.
   }
-}
-
-const $ = id => document.getElementById(id);
-const queryInput = $('query');
-const detail = $('detail');
-const results = $('results');
-const settings = $('settings-dialog');
-const mediaSmall = matchMedia('(max-width: 660px)');
-
-const state = {
-  view: 'dictionary',
-  query: DEFAULT_QUERY,
-  entries: [],
-  total: 0,
-  status: 'loading',
-  source: null,
-  selection: null,
-  savedSelection: null,
-  saved: readList(SAVED_KEY).filter(item => typeof item?.id === 'string' && Array.isArray(item.meanings)),
-  recent: readList(RECENT_KEY).filter(item => typeof item === 'string').slice(0, 6),
-  error: '',
-  search: null,
-  searched: false
-};
-
-let toastTimer;
-
-function toast(message) {
-  const toastElement = $('toast');
-  toastElement.textContent = message;
-  toastElement.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toastElement.hidden = true; }, 2800);
-}
-
-function showingSaved() {
-  return state.view === 'saved';
-}
-
-function visibleEntries() {
-  return showingSaved() ? state.saved : state.entries;
-}
-
-function activeEntry() {
-  const currentId = showingSaved() ? state.savedSelection : state.selection;
-  const entries = visibleEntries();
-  return entries.find(entry => entry.id === currentId) ?? entries[0];
-}
-
-function syncSearchInput() {
-  $('clear-query').hidden = queryInput.value.length === 0;
-}
-
-function updateNav() {
-  for (const button of document.querySelectorAll('.nav-button')) {
-    const current = button.dataset.action === state.view;
-    button.classList.toggle('is-current', current);
-    if (current) button.setAttribute('aria-current', 'page');
-    else button.removeAttribute('aria-current');
-  }
-  $('saved-count').textContent = state.saved.length;
-  $('saved-count').hidden = state.saved.length === 0;
-}
-
-function renderResults(entry) {
-  const items = visibleEntries();
-  const total = showingSaved() ? items.length : state.total;
-  const loading = !showingSaved() && state.status === 'loading';
-  const displayCount = total > items.length ? `${items.length} / ${total}` : total;
-  $('results-heading').textContent = showingSaved() ? '已收藏' : '搜索结果';
-  $('result-count').textContent = loading ? '查询中' : `${displayCount} 个词条`;
-  results.setAttribute('aria-busy', String(loading));
-
-  if (!items.length) {
-    const message = loading ? '正在查询词库…' : showingSaved() ? '还没有收藏词条。' : '没有可显示的词条。';
-    $('result-list').innerHTML = `<p class="list-status">${message}</p>`;
-    return;
-  }
-
-  $('result-list').innerHTML = items.map(item => {
-    const current = entry?.id === item.id;
-    const shortPos = item.meanings[0]?.pos ?? '';
-    const phonetic = item.phonetic ? `<span class="result-reading">/${escapeHtml(item.phonetic)}/</span>` : '';
-    return `<button class="result-button${current ? ' is-selected' : ''}" type="button" data-action="select" data-id="${escapeHtml(item.id)}" aria-current="${current}" aria-controls="detail">
-      <span class="result-symbol">${icon('book')}</span>
-      <span>
-        <span class="result-title"><strong class="result-word" lang="en">${escapeHtml(item.word)}</strong>${phonetic}</span>
-        <span class="result-gloss">${escapeHtml(shortPos)} ${escapeHtml(item.meanings[0]?.zh)}</span>
-      </span>
-      <span class="row-arrow">${icon('chevron')}</span>
-    </button>`;
-  }).join('');
-}
-
-function renderRelated(entry) {
-  const related = entry?.related ?? [];
-  $('related').hidden = related.length === 0;
-  $('related-list').innerHTML = related.map(item => `<button class="related-button" type="button" data-action="lookup" data-query="${escapeHtml(item.word)}">
-      <span><span class="related-title"><strong lang="en">${escapeHtml(item.word)}</strong></span>
-      ${item.zh ? `<span class="related-gloss">${escapeHtml(item.zh)}</span>` : ''}</span>
-      <span class="row-arrow">${icon('chevron')}</span>
-    </button>`).join('');
-}
-
-function renderRecent() {
-  $('recent').hidden = showingSaved() || state.recent.length === 0;
-  $('recent-list').innerHTML = state.recent.map(query => `<button type="button" data-action="lookup" data-query="${escapeHtml(query)}">${escapeHtml(query)}</button>`).join('');
-}
-
-function emptyDetail() {
-  if (showingSaved()) {
-    return ['bookmark', '收藏常用词语', '在词条详情里点按收藏图标，即可在这里复习。', 'dictionary', '去查词'];
-  }
-  switch (state.status) {
-    case 'loading':
-      return ['search', '正在查询', '词库未命中时，会尝试生成英语释义。'];
-    case 'ai_unconfigured':
-      return ['sparkles', '本地词库没有这个词条', '配置 DeepSeek 后，可以生成释义、音标和例句。', 'settings', '打开 DeepSeek 设置'];
-    case 'error':
-      return ['search', '查询未完成', state.error, 'retry', '重试'];
-    default:
-      return ['book', '没有找到词条', '请检查拼写，或试试更短的搜索词。'];
-  }
-}
-
-function iconButton(action, label, name, attributes = '', extraClass = '') {
-  return `<button class="icon-button ${extraClass}" type="button" data-action="${action}" aria-label="${label}" title="${label}" ${attributes}>${icon(name)}</button>`;
-}
-
-function sourceBadge(entry) {
-  if (entry.origin === 'local') {
-    const title = entry.corpus === 'ecdict' ? 'ECDICT 词库' : '内置双语词条';
-    return `<span class="source-label" title="${title}">${icon('database')}本地词库</span>`;
-  }
-  const cached = !showingSaved() && state.source === 'cache';
-  return `<span class="source-label is-ai">${icon('sparkles')}${cached ? 'AI 缓存' : 'DeepSeek 生成'}</span>`;
-}
-
-function renderMeanings(entry) {
-  return `<section class="entry-section" aria-labelledby="meaning-heading">
-    <h3 class="section-title" id="meaning-heading">${icon('book')}释义</h3>
-    <ol class="meaning-list">${entry.meanings.map(meaning => `<li class="meaning">
-      <p class="meaning-zh"><span class="language-tag">${escapeHtml(meaning.pos || '中')}</span><span>${escapeHtml(meaning.zh)}</span></p>
-      ${meaning.en ? `<p class="meaning-en"><span class="language-tag">英</span><span lang="en">${escapeHtml(meaning.en)}</span></p>` : ''}
-    </li>`).join('')}</ol>
-  </section>`;
-}
-
-function renderEnglish(entry) {
-  if (!entry.english.length) return '';
-  return `<section class="entry-section" aria-labelledby="english-heading">
-    <h3 class="section-title" id="english-heading">${icon('layers')}英文释义</h3>
-    <ol class="english-list" lang="en">${entry.english.map(line => `<li>${escapeHtml(line)}</li>`).join('')}</ol>
-  </section>`;
-}
-
-function renderExamples(entry) {
-  if (!entry.examples.length) return '';
-  return `<section class="entry-section" aria-labelledby="examples-heading">
-    <h3 class="section-title" id="examples-heading">${icon('quote')}双语例句</h3>
-    <ol class="example-list">${entry.examples.map(example => `<li class="example">
-      <div><p class="example-en" lang="en">${escapeHtml(example.en)}</p><p class="example-zh">${escapeHtml(example.zh)}</p></div>
-      ${iconButton('speak', '播放例句', 'speaker', `data-speech="${escapeHtml(example.en)}"`)}
-    </li>`).join('')}</ol>
-  </section>`;
-}
-
-function renderDetail(entry) {
-  if (!entry) {
-    const [symbol, heading, message, action, button] = emptyDetail();
-    detail.innerHTML = `<div class="detail-placeholder">
-      <span class="placeholder-icon">${icon(symbol)}</span>
-      <h2>${heading}</h2><p>${escapeHtml(message)}</p>
-      ${action ? `<button class="primary-button" type="button" data-action="${action}">${button}</button>` : ''}
-    </div>`;
-    return;
-  }
-
-  const saved = state.saved.some(item => item.id === entry.id);
-  const pos = entry.pos.split(' / ').map(tag => posLabels[tag] ?? tag).filter(Boolean).join(' / ');
-  const phonetic = entry.phonetic ? `<p class="reading"><span class="phonetic" aria-label="音标">/${escapeHtml(entry.phonetic)}/</span></p>` : '';
-  detail.innerHTML = `<header class="entry-header">
-    <div class="entry-top">
-      <div class="entry-meta">${pos ? `<span class="pos-label">${escapeHtml(pos)}</span>` : ''}${sourceBadge(entry)}</div>
-      <div class="entry-actions">
-        ${iconButton('speak', '播放发音', 'speaker', `data-speech="${escapeHtml(entry.word)}"`, 'play-button')}
-        ${iconButton('bookmark', saved ? '取消收藏' : '收藏词条', 'bookmark', `aria-pressed="${saved}"`)}
-        ${iconButton('share', '复制词条链接', 'link')}
-      </div>
-    </div>
-    <h2 class="headword" lang="en">${escapeHtml(entry.word)}</h2>
-    ${phonetic}
-  </header>
-  <div class="entry-content">
-    ${renderMeanings(entry)}
-    ${renderEnglish(entry)}
-    ${renderExamples(entry)}
-    ${entry.origin === 'ai' ? '<p class="ai-note">AI 生成内容可能有误，建议结合上下文核对。</p>' : ''}
-  </div>`;
-}
-
-function render() {
-  const entry = activeEntry();
-  $('hero').hidden = showingSaved();
-  $('saved-intro').hidden = !showingSaved();
-  updateNav();
-  renderResults(entry);
-  renderDetail(entry);
-  renderRelated(entry);
-  renderRecent();
-}
-
-function setRoute(method) {
-  if (!method) return;
-  const url = new URL(location.href);
-  if (showingSaved()) {
-    url.searchParams.set('view', 'saved');
-    url.searchParams.delete('q');
-    url.searchParams.delete('entry');
-  } else {
-    url.searchParams.delete('view');
-    url.searchParams.set('q', state.query);
-    if (state.selection) url.searchParams.set('entry', state.selection);
-    else url.searchParams.delete('entry');
-  }
-  if (url.href !== location.href) history[method](null, '', url);
 }
 
 function remember(query) {
-  state.recent = [query, ...state.recent.filter(item => item.toLowerCase() !== query.toLowerCase())].slice(0, 6);
-  storeList(RECENT_KEY, state.recent);
+  if (!query) return;
+  recent = [query, ...recent.filter(item => item.toLowerCase() !== query.toLowerCase())].slice(0, 6);
+  saveRecent();
 }
 
-async function lookup(raw, { route = 'pushState', wanted = null, record = true, scroll = false } = {}) {
-  const query = raw.trim();
-  if (!query || [...query].length > 80 || !/[\p{L}\p{N}]/u.test(query)) {
-    toast('请输入 1–80 个字符的词语。');
-    queryInput.focus();
+function toast(message) {
+  const element = $('toast');
+  element.textContent = message;
+  element.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { element.hidden = true; }, 2800);
+}
+
+function favoriteToast(message) {
+  toast(storageProblem ? message + '。浏览器存储不可用，本次更改仅保留在当前会话。' : message);
+}
+
+function updateNav() {
+  const current = page === 'favorites' ? 'favorites-nav' : 'search-nav';
+  for (const id of ['search-nav', 'favorites-nav']) {
+    if (id === current) $(id).setAttribute('aria-current', 'page');
+    else $(id).removeAttribute('aria-current');
+  }
+  const count = favorites.count();
+  $('saved-count').textContent = count;
+  $('saved-count').hidden = count === 0;
+}
+
+function folderPath(id = DEFAULT_FOLDER) {
+  return id === DEFAULT_FOLDER ? '/favorites' : '/favorites?' + new URLSearchParams({ folder: id });
+}
+
+function navigate(href, { replace = false, record = true } = {}) {
+  const url = new URL(href, location.href);
+  if (url.pathname === '/results' && !url.searchParams.has('folder') && record) {
+    remember(validatedQuery(url.searchParams.get('q')));
+  }
+  if (url.href !== location.href) {
+    history[replace ? 'replaceState' : 'pushState'](null, '', url);
+  }
+  renderRoute();
+  window.scrollTo(0, 0);
+  app.focus({ preventScroll: true });
+}
+
+function initialRoute() {
+  const url = new URL(location.href);
+  if (url.pathname === '/') {
+    let destination;
+    if (url.searchParams.get('view') === 'saved') destination = '/favorites';
+    else if (url.searchParams.has('q')) destination = resultPath(url.searchParams.get('q'), url.searchParams.get('entry'));
+    if (destination) {
+      history.replaceState(null, '', destination);
+      return new URL(location.href);
+    }
+  }
+  return url;
+}
+
+function bindSearch() {
+  disconnectSearch = connectSearchBox(
+    app.querySelector('.search-field'),
+    (query, entryId) => navigate(resultPath(query, entryId)),
+    () => toast('请输入 1–80 个字符的词语。')
+  );
+}
+
+function termLink(query) {
+  return `<a class="chip" href="${escapeHtml(resultPath(query))}" data-nav>${escapeHtml(query)}</a>`;
+}
+
+function renderHome() {
+  document.title = 'Lexicon 英汉词典';
+  app.innerHTML = `<section class="home-page" aria-labelledby="home-heading">
+    <div class="home-search">
+      <h1 id="home-heading">英汉词典</h1>
+      <p class="home-intro">查询英语单词、短语与中文释义。</p>
+      ${searchBox()}
+      <div class="home-samples"><span>试试</span><div class="word-chips">${sampleQueries.map(termLink).join('')}</div></div>
+    </div>
+    ${recent.length ? `<section class="recent-searches" aria-labelledby="recent-heading">
+      <div class="section-bar"><h2 id="recent-heading">${icon('history')}最近查询</h2>
+        <button class="text-button" type="button" data-action="clear-history">清除</button></div>
+      <div class="word-chips">${recent.map(termLink).join('')}</div>
+    </section>` : ''}
+  </section>`;
+  bindSearch();
+}
+
+function placeholder(symbol, heading, description, action, label) {
+  return `<div class="empty-state">
+    <div class="empty-icon">${icon(symbol)}</div>
+    <h2>${heading}</h2><p>${escapeHtml(description)}</p>
+    ${action ? `<button type="button" class="button secondary-button" data-action="${action}">${label}</button>` : ''}
+  </div>`;
+}
+
+function activeEntry() {
+  return result?.entries.find(entry => entry.id === result.selected) ?? result?.entries[0];
+}
+
+function displayResults() {
+  const toolbar = $('result-toolbar');
+  const region = $('entry-region');
+  const entry = activeEntry();
+  toolbar.hidden = result.entries.length < 2;
+  if (entry) {
+    const showCount = result.total > result.entries.length ? `显示前 ${result.entries.length} 个` : '';
+    toolbar.innerHTML = `<span>共 ${result.total} 个词条${showCount ? ` · ${showCount}` : ''}</span>
+      <label class="candidate-picker"><span>候选词</span>
+        <span class="select-wrap"><select id="result-candidates" aria-label="选择候选词">${result.entries.map(item => `<option value="${escapeHtml(item.id)}" ${item.id === entry.id ? 'selected' : ''}>${escapeHtml(item.word)}</option>`).join('')}</select>${icon('down')}</span>
+      </label>`;
+    region.innerHTML = renderEntry(entry, result.source, favorites.memberships(entry.id).length > 0);
+    document.title = `${entry.word} · Lexicon`;
+    $('announcement').textContent = `找到 ${result.total} 个词条，当前显示 ${entry.word}。`;
     return;
   }
-  state.search?.abort();
-  const controller = new AbortController();
-  state.search = controller;
-  state.searched = true;
-  state.view = 'dictionary';
-  state.query = query;
-  state.source = null;
-  state.selection = wanted;
-  state.entries = [];
-  state.total = 0;
-  state.status = 'loading';
-  queryInput.value = query;
-  syncSearchInput();
-  if (record) remember(query);
-  setRoute(route);
-  render();
+  if (!['loading', 'invalid'].includes(result.status)) {
+    $('announcement').textContent = result.status === 'error' ? '查询未完成。' : '没有找到词条。';
+  }
+  region.innerHTML = (() => {
+    switch (result.status) {
+      case 'loading':
+        return placeholder('search', '正在查询', '正在查找释义与例句。');
+      case 'ai_unconfigured':
+        return placeholder('sparkles', '本地词库没有这个词条', '配置 DeepSeek 后，可以生成释义、音标和例句。', 'settings', '打开 DeepSeek 设置');
+      case 'error':
+        return placeholder('search', '查询未完成', result.error, 'retry', '重试');
+      case 'invalid':
+        return placeholder('search', '开始查词', '输入英语单词、短语或中文。', 'focus-search', '输入词语');
+      default:
+        return placeholder('book', '没有找到词条', '请检查拼写，或试试更短的搜索词。', 'focus-search', '修改搜索词');
+    }
+  })();
+}
 
+async function renderResults(url) {
+  const query = validatedQuery(url.searchParams.get('q'));
+  const selected = url.searchParams.get('entry');
+  const fromFolder = url.searchParams.get('folder');
+  document.title = query ? `${query} · Lexicon` : '查询结果 · Lexicon';
+  app.innerHTML = `<section class="results-page" aria-label="查询结果">
+    <div class="results-search">
+      <a class="back-link" href="${escapeHtml(fromFolder ? folderPath(fromFolder) : '/')}" data-nav>${icon('arrow-left')}${fromFolder ? '生词本' : '首页'}</a>
+      ${searchBox(query)}
+    </div>
+    <div class="result-toolbar" id="result-toolbar" hidden></div>
+    <div id="entry-region" aria-busy="true"></div>
+  </section>`;
+  bindSearch();
+
+  const snapshot = fromFolder && selected ? favorites.entry(selected) : null;
+  result = {
+    query,
+    selected,
+    status: snapshot ? 'ok' : query ? 'loading' : 'invalid',
+    entries: snapshot ? [snapshot] : [],
+    total: snapshot ? 1 : 0,
+    source: snapshot ? 'saved' : null
+  };
+  displayResults();
+  if (snapshot || !query) {
+    $('entry-region').setAttribute('aria-busy', 'false');
+    return;
+  }
+
+  const controller = new AbortController();
+  lookupRequest = controller;
   try {
     const response = await fetch('/api/lookup', {
       method: 'POST',
@@ -317,68 +223,215 @@ async function lookup(raw, { route = 'pushState', wanted = null, record = true, 
     const data = await response.json();
     if (controller.signal.aborted) return;
     if (!response.ok) throw new Error(data.message || '暂时无法完成查询。');
-    state.entries = data.entries;
-    state.total = data.total;
-    state.source = data.source;
-    state.status = data.status;
-    const entry = state.entries.find(item => item.id === wanted) ?? state.entries[0];
-    state.selection = entry?.id ?? null;
-    $('announcement').textContent = entry ? `找到 ${state.total} 个词条。当前显示 ${entry.word}。` : '没有找到词条。';
+    Object.assign(result, data);
   } catch (error) {
     if (controller.signal.aborted) return;
-    state.status = 'error';
-    state.error = error instanceof TypeError ? '无法连接词典服务，请检查连接后重试。' : error.message;
-    $('announcement').textContent = '查询未完成。';
+    result.status = 'error';
+    result.error = error instanceof TypeError ? '无法连接词典服务，请检查连接后重试。' : error.message;
   }
-  if (!showingSaved() && route) setRoute('replaceState');
-  render();
-  if (!showingSaved() && scroll && mediaSmall.matches) results.scrollIntoView({ block: 'start' });
+  $('entry-region').setAttribute('aria-busy', 'false');
+  displayResults();
 }
 
-function showSaved(route = 'pushState') {
-  state.view = 'saved';
-  setRoute(route);
-  render();
-  window.scrollTo({ top: 0 });
+function renderFavorites(url = new URL(location.href)) {
+  const folder = favorites.folder(url.searchParams.get('folder')) ?? favorites.folder(DEFAULT_FOLDER);
+  folderId = folder.id;
+  const entries = favorites.entries(folderId);
+  document.title = '生词本 · Lexicon';
+  app.innerHTML = `<section class="favorites-page frame" aria-labelledby="favorites-heading">
+    <header class="library-heading">
+      <div><h1 id="favorites-heading">生词本</h1><p>${favorites.count()} 个词条 · ${favorites.folders().length} 个收藏夹</p></div>
+      <button class="primary-button" type="button" data-action="new-folder">${icon('plus')}新建收藏夹</button>
+    </header>
+    <div class="library-layout">
+      <nav class="folder-panel" aria-label="收藏夹">
+        <h2>收藏夹</h2>
+        ${favorites.folders().map(item => `<a class="folder-link" href="${escapeHtml(folderPath(item.id))}" data-nav ${item.id === folderId ? 'aria-current="page"' : ''}>
+          ${icon('folder')}<span class="folder-label">${escapeHtml(item.name)}</span><span class="folder-count">${item.entryIds.length}</span>
+        </a>`).join('')}
+      </nav>
+      <section class="saved-panel" aria-labelledby="folder-heading">
+        <div class="saved-panel-header">
+          <h2 id="folder-heading" tabindex="-1">${escapeHtml(folder.name)}</h2>
+          <div class="folder-actions">
+            ${iconButton('rename-folder', '重命名收藏夹', 'edit')}
+            ${folderId === DEFAULT_FOLDER ? '' : iconButton('delete-folder', '删除收藏夹', 'trash')}
+          </div>
+        </div>
+        ${entries.length ? `<ul class="saved-list">${entries.map(entry => `<li class="saved-row">
+          <a data-nav href="${escapeHtml(resultPath(entry.lookupQuery || entry.word, entry.id, folderId))}">
+            <p class="saved-word"><strong lang="en">${escapeHtml(entry.word)}</strong>${entry.phonetic ? `<span>/${escapeHtml(entry.phonetic)}/</span>` : ''}</p>
+            <p class="saved-gloss">${escapeHtml(entry.meanings[0]?.zh)}</p>
+          </a>
+          ${iconButton('remove-word', '从此收藏夹移除', 'minus', `data-id="${escapeHtml(entry.id)}"`)}
+        </li>`).join('')}</ul>` : `<div class="empty-state">
+          <div class="empty-icon">${icon('bookmark')}</div>
+          <h3>收藏夹还是空的</h3><p>在词条详情中选择「收藏」，即可把单词加入这里。</p>
+          <a class="button secondary-button" href="/" data-nav>去查词${icon('arrow-right')}</a>
+        </div>`}
+      </section>
+    </div>
+  </section>`;
 }
 
-function showDictionary(route = 'pushState') {
-  if (!state.searched) {
-    lookup(DEFAULT_QUERY, { route, record: false });
+function renderRoute() {
+  lookupRequest?.abort();
+  disconnectSearch?.();
+  disconnectSearch = null;
+  if (libraryDialog.open) libraryDialog.close();
+  if (settings.open) settings.close();
+  result = null;
+  $('announcement').textContent = '';
+  const url = initialRoute();
+  const path = url.pathname.replace(/\/$/, '');
+  page = path === '/results' ? 'results' : path === '/favorites' ? 'favorites' : 'home';
+  document.body.dataset.page = page;
+  updateNav();
+  if (page === 'results') renderResults(url);
+  else if (page === 'favorites') renderFavorites(url);
+  else renderHome();
+}
+
+function updateBookmark() {
+  const entry = activeEntry();
+  const button = app.querySelector('[data-action="bookmark"]');
+  if (!entry || !button) return;
+  const saved = favorites.memberships(entry.id).length > 0;
+  button.setAttribute('aria-pressed', String(saved));
+  button.setAttribute('aria-label', saved ? '管理收藏' : '收藏词条');
+  button.innerHTML = bookmarkLabel(saved);
+}
+
+function dialogHeader(title) {
+  return `<header class="dialog-header"><h2 id="library-dialog-title">${title}</h2>
+    ${iconButton('close-dialog', '关闭', 'close')}</header>`;
+}
+
+function cancelButton() {
+  return '<button class="button secondary-button" data-action="close-dialog" type="button">取消</button>';
+}
+
+function renderLibraryDialog() {
+  if (modal.kind === 'choose') {
+    libraryDialog.innerHTML = `${dialogHeader('收藏到收藏夹')}
+      <div class="dialog-content">
+        <p class="dialog-word" lang="en">${escapeHtml(modal.entry.word)}</p>
+        <form id="membership-form" data-dialog-form="membership">
+          <fieldset class="folder-options">
+            <legend class="visually-hidden">选择收藏夹</legend>
+            ${favorites.folders().map(item => `<label class="folder-option">
+              <input type="checkbox" value="${escapeHtml(item.id)}" ${modal.selected.has(item.id) ? 'checked' : ''}>
+              ${icon('folder')}<span>${escapeHtml(item.name)}</span><small>${item.entryIds.length}</small>
+            </label>`).join('')}
+          </fieldset>
+        </form>
+        ${modal.creating ? `<form class="inline-folder-form" data-dialog-form="inline-folder">
+          <input class="name-input" name="folder-name" aria-label="新收藏夹名称" placeholder="收藏夹名称" maxlength="32" required>
+          <button class="button secondary-button" type="submit">创建</button>
+        </form>` : `<button class="text-button inline-folder-trigger" data-action="inline-folder" type="button">${icon('plus')}新建收藏夹</button>`}
+        <p class="form-error" role="alert" hidden></p>
+      </div>
+      <div class="dialog-footer">${cancelButton()}<button class="primary-button" type="submit" form="membership-form">保存收藏</button></div>`;
     return;
   }
-  state.view = 'dictionary';
-  setRoute(route);
-  render();
-  window.scrollTo({ top: 0 });
+  const current = favorites.folder(modal.id);
+  if (modal.kind === 'delete') {
+    libraryDialog.innerHTML = `${dialogHeader('删除收藏夹')}
+      <form data-dialog-form="delete">
+        <div class="dialog-content"><p>删除「${escapeHtml(current?.name)}」后，只在这个收藏夹里的词条会移到「${escapeHtml(favorites.folder(DEFAULT_FOLDER).name)}」。</p></div>
+        <div class="dialog-footer">${cancelButton()}<button class="button danger-button" type="submit">删除收藏夹</button></div>
+      </form>`;
+    return;
+  }
+  const renaming = modal.kind === 'rename';
+  libraryDialog.innerHTML = `${dialogHeader(renaming ? '重命名收藏夹' : '新建收藏夹')}
+    <form data-dialog-form="name-folder">
+      <div class="dialog-content"><label class="name-field">收藏夹名称
+        <input class="name-input" name="folder-name" placeholder="例如：阅读、旅行" maxlength="32" value="${escapeHtml(renaming ? current?.name : '')}" required autofocus>
+      </label><p class="form-error" role="alert" hidden></p></div>
+      <div class="dialog-footer">${cancelButton()}<button class="primary-button" type="submit">${renaming ? '保存名称' : '创建收藏夹'}</button></div>
+    </form>`;
 }
 
-function select(id) {
-  if (!visibleEntries().some(entry => entry.id === id)) return;
-  if (showingSaved()) state.savedSelection = id;
-  else state.selection = id;
-  setRoute('replaceState');
-  render();
-  if (mediaSmall.matches) {
-    detail.focus({ preventScroll: true });
-    detail.scrollIntoView({ block: 'start' });
+function showLibraryDialog(state) {
+  favorites.refresh();
+  modal = state;
+  renderLibraryDialog();
+  libraryDialog.showModal();
+}
+
+function chooseFolders() {
+  const entry = activeEntry();
+  if (!entry) return;
+  favorites.refresh();
+  const memberships = favorites.memberships(entry.id);
+  showLibraryDialog({
+    kind: 'choose',
+    entry,
+    query: result.query,
+    selected: new Set(memberships.length ? memberships : [DEFAULT_FOLDER]),
+    creating: false
+  });
+}
+
+function showDialogError(error) {
+  const element = libraryDialog.querySelector('.form-error');
+  if (element) {
+    element.textContent = error.message;
+    element.hidden = false;
   } else {
-    document.querySelector(`.result-button[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+    toast(error.message);
   }
 }
 
-function toggleBookmark() {
-  const entry = activeEntry();
-  if (!entry) return;
-  const alreadySaved = state.saved.some(item => item.id === entry.id);
-  state.saved = alreadySaved
-    ? state.saved.filter(item => item.id !== entry.id)
-    : [{ ...entry, lookupQuery: state.query }, ...state.saved];
-  storeList(SAVED_KEY, state.saved);
-  render();
-  detail.querySelector('[data-action="bookmark"]')?.focus({ preventScroll: true });
-  toast(alreadySaved ? '已移出生词本' : '已加入生词本');
-}
+libraryDialog.addEventListener('change', event => {
+  if (modal?.kind !== 'choose' || !event.target.matches('input[type="checkbox"]')) return;
+  const checkbox = event.target;
+  if (checkbox.checked) modal.selected.add(checkbox.value);
+  else modal.selected.delete(checkbox.value);
+});
+
+libraryDialog.addEventListener('submit', event => {
+  const action = event.target.dataset.dialogForm;
+  if (!action || !modal) return;
+  event.preventDefault();
+  const data = new FormData(event.target);
+  try {
+    if (action === 'membership') {
+      favorites.save(modal.entry, [...modal.selected], modal.query);
+      libraryDialog.close();
+      updateNav();
+      updateBookmark();
+      favoriteToast(modal.selected.size ? '收藏已保存' : '已移除收藏');
+      return;
+    }
+    if (action === 'inline-folder') {
+      const id = favorites.createFolder(data.get('folder-name'));
+      modal.selected.add(id);
+      modal.creating = false;
+      renderLibraryDialog();
+      libraryDialog.querySelector(`input[value="${CSS.escape(id)}"]`)?.focus();
+      favoriteToast('已新建收藏夹');
+      return;
+    }
+    if (action === 'delete') {
+      favorites.deleteFolder(modal.id);
+      libraryDialog.close();
+      navigate(folderPath(), { replace: true });
+      favoriteToast('已删除收藏夹');
+      return;
+    }
+    const name = data.get('folder-name');
+    const renaming = modal.kind === 'rename';
+    const id = renaming ? modal.id : favorites.createFolder(name);
+    if (renaming) favorites.renameFolder(id, name);
+    libraryDialog.close();
+    navigate(folderPath(id), { replace: renaming });
+    favoriteToast(renaming ? '名称已更新' : '已新建收藏夹');
+  } catch (error) {
+    showDialogError(error);
+  }
+});
 
 function speak(text) {
   if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
@@ -405,35 +458,93 @@ function speak(text) {
 async function shareEntry() {
   const entry = activeEntry();
   if (!entry) return;
-  const url = new URL(location.pathname, location.origin);
-  const query = showingSaved() ? entry.lookupQuery : state.query;
-  url.searchParams.set('q', entry.origin === 'ai' ? query || entry.word : entry.word);
-  url.searchParams.set('entry', entry.id);
+  const query = entry.origin === 'ai' ? entry.lookupQuery || result.query || entry.word : entry.word;
   try {
-    await navigator.clipboard.writeText(url.href);
+    await navigator.clipboard.writeText(new URL(resultPath(query, entry.id), location.href).href);
     toast('已复制词条链接');
   } catch {
     toast('未能复制链接，请检查浏览器的剪贴板权限。');
   }
 }
 
-function restoreRoute() {
-  const params = new URLSearchParams(location.search);
-  if (params.get('view') === 'saved') {
-    showSaved(null);
+app.addEventListener('change', event => {
+  if (event.target.id !== 'result-candidates' || !result) return;
+  result.selected = event.target.value;
+  const url = new URL(location.href);
+  url.searchParams.set('entry', result.selected);
+  history.replaceState(null, '', url);
+  displayResults();
+  $('result-candidates')?.focus({ preventScroll: true });
+});
+
+document.addEventListener('click', event => {
+  const link = event.target.closest('a[data-nav]');
+  if (link && !event.defaultPrevented && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+    event.preventDefault();
+    navigate(link.href);
     return;
   }
-  const query = params.get('q')?.trim();
-  const valid = query && [...query].length <= 80 && /[\p{L}\p{N}]/u.test(query);
-  lookup(valid ? query : DEFAULT_QUERY, { route: null, wanted: params.get('entry'), record: false });
-}
+  const button = event.target.closest('button[data-action]');
+  if (!button) return;
+  switch (button.dataset.action) {
+    case 'settings': settings.showModal(); break;
+    case 'bookmark': chooseFolders(); break;
+    case 'share': shareEntry(); break;
+    case 'speak': speak(button.dataset.speech); break;
+    case 'new-folder': showLibraryDialog({ kind: 'create' }); break;
+    case 'rename-folder': showLibraryDialog({ kind: 'rename', id: folderId }); break;
+    case 'delete-folder': showLibraryDialog({ kind: 'delete', id: folderId }); break;
+    case 'close-dialog': libraryDialog.close(); break;
+    case 'inline-folder':
+      modal.creating = true;
+      renderLibraryDialog();
+      libraryDialog.querySelector('.name-input').focus();
+      break;
+    case 'remove-word':
+      favorites.removeFromFolder(button.dataset.id, folderId);
+      updateNav();
+      renderFavorites();
+      $('folder-heading')?.focus({ preventScroll: true });
+      favoriteToast('已从此收藏夹移除');
+      break;
+    case 'clear-history':
+      recent = [];
+      saveRecent();
+      app.querySelector('.recent-searches')?.remove();
+      $('query')?.focus();
+      toast('已清除查询记录');
+      break;
+    case 'focus-search': $('query')?.focus(); break;
+    case 'retry': renderRoute(); break;
+  }
+});
+
+document.addEventListener('keydown', event => {
+  if (event.isComposing || settings.open || libraryDialog.open) return;
+  const shortcut = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k';
+  const slash = event.key === '/' && !event.target.closest('input, textarea, select, [contenteditable]');
+  if (!shortcut && !slash) return;
+  event.preventDefault();
+  if (page === 'favorites') navigate('/');
+  $('query')?.focus();
+  $('query')?.select();
+});
+
+window.addEventListener('storage', event => {
+  if (event.key !== FAVORITES_KEY && event.key !== null) return;
+  favorites.refresh();
+  updateNav();
+  if (page === 'favorites') renderFavorites();
+  else if (page === 'results') updateBookmark();
+});
+window.addEventListener('popstate', renderRoute);
 
 async function loadStatus() {
   try {
     const response = await fetch('/api/info');
     if (!response.ok) throw new Error('Unavailable');
     const data = await response.json();
-    $('dictionary-size').textContent = `本地词库 · ${data.entries.toLocaleString('zh-CN')} 个词条`;
+    $('dictionary-size').textContent = `${data.entries.toLocaleString('zh-CN')} 个本地词条`;
     $('ai-status').textContent = data.aiConfigured ? '已配置 API 密钥' : '尚未配置 API 密钥';
     $('ai-status').classList.toggle('is-connected', data.aiConfigured);
   } catch {
@@ -442,52 +553,5 @@ async function loadStatus() {
 }
 
 document.querySelectorAll('[data-icon]').forEach(element => { element.innerHTML = icon(element.dataset.icon); });
-queryInput.addEventListener('input', syncSearchInput);
-$('search-form').addEventListener('submit', event => {
-  event.preventDefault();
-  lookup(queryInput.value, { scroll: true });
-});
-document.addEventListener('click', event => {
-  const control = event.target.closest('[data-action]');
-  if (!control) return;
-  if (control.matches('a')) {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-  }
-  switch (control.dataset.action) {
-    case 'dictionary': showDictionary(); break;
-    case 'saved': showSaved(); break;
-    case 'settings': settings.showModal(); break;
-    case 'lookup': lookup(control.dataset.query, { scroll: true }); break;
-    case 'select': select(control.dataset.id); break;
-    case 'speak': speak(control.dataset.speech); break;
-    case 'bookmark': toggleBookmark(); break;
-    case 'share': shareEntry(); break;
-    case 'retry': lookup(state.query, { route: 'replaceState', record: false }); break;
-    case 'clear':
-      queryInput.value = '';
-      syncSearchInput();
-      queryInput.focus();
-      break;
-    case 'clear-history':
-      state.recent = [];
-      storeList(RECENT_KEY, state.recent);
-      renderRecent();
-      toast('已清除查询记录');
-      break;
-  }
-});
-document.addEventListener('keydown', event => {
-  if (event.isComposing || settings.open || showingSaved()) return;
-  const shortcut = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k';
-  const slash = event.key === '/' && !event.target.closest('input, textarea, [contenteditable]');
-  if (shortcut || slash) {
-    event.preventDefault();
-    queryInput.focus();
-    queryInput.select();
-  }
-});
-window.addEventListener('popstate', restoreRoute);
-
 loadStatus();
-restoreRoute();
+renderRoute();

@@ -44,6 +44,33 @@ test('local dictionary supports words, inflections, phrases and Chinese lookup w
   assert.equal((await search(app.url, '   ')).status, 400);
 });
 
+test('search and favorites pages load directly, and suggestions do not generate AI entries', async t => {
+  let generated = 0;
+  const app = await start(createApp({
+    cachePath: ':memory:',
+    generate: async () => { generated += 1; return null; }
+  }));
+  t.after(app.close);
+
+  for (const path of ['/', '/results?q=apple', '/favorites']) {
+    const response = await fetch(app.url + path);
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /<main id="app"/);
+  }
+  for (const [q, word] of [['app', 'apple'], ['苹果', 'apple']]) {
+    const response = await fetch(`${app.url}/api/suggestions?${new URLSearchParams({ q })}`);
+    assert.equal(response.status, 200);
+    const candidates = await response.json();
+    assert.ok(candidates.entries.some(entry => entry.word === word));
+    assert.ok(candidates.entries.length <= 7);
+  }
+  const miss = await fetch(`${app.url}/api/suggestions?q=unknown+phrase+zxwq`);
+  assert.deepEqual(await miss.json(), { entries: [], total: 0 });
+  assert.equal(generated, 0);
+  assert.equal((await search(app.url, 'unknown phrase zxwq')).data.status, 'not_found');
+  assert.equal(generated, 1);
+});
+
 test('DeepSeek runs only for misses, persists successful responses and retries upstream failures', async t => {
   const cacheDir = await mkdtemp(join(tmpdir(), 'lexicon-test-'));
   const cachePath = join(cacheDir, 'cache.sqlite');

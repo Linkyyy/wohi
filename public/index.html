@@ -3,109 +3,51 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f8f7f2">
+  <meta name="theme-color" content="#f7f9f6">
   <meta name="description" content="Lexicon 英汉词典。查询英语单词和短语，查看双语释义、音标和例句。">
   <title>Lexicon 英汉词典</title>
   <link rel="icon" href="/favicon.ico">
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/app.js"></script>
 </head>
-<body>
+<body data-page="home">
   <header class="masthead">
     <div class="frame masthead-inner">
-      <a class="brand" href="/" data-action="dictionary" aria-label="Lexicon 查词首页">
-        <span class="brand-mark" lang="en" aria-hidden="true">L</span>
+      <a class="brand" href="/" data-nav aria-label="Lexicon 查词首页">
+        <span class="brand-mark" aria-hidden="true">L</span>
         <span class="brand-name" lang="en">Lexicon</span>
       </a>
       <nav class="navigation" aria-label="主要导航">
-        <button class="nav-button is-current" type="button" data-action="dictionary" aria-current="page">
-          <span data-icon="search"></span><span>查词</span>
-        </button>
-        <button class="nav-button" type="button" data-action="saved">
-          <span data-icon="bookmark"></span><span>生词本</span><span id="saved-count" class="nav-count" hidden></span>
-        </button>
-        <span class="nav-divider" aria-hidden="true"></span>
-        <button class="icon-button settings-trigger" type="button" data-action="settings" aria-label="AI 设置" title="AI 设置">
-          <span data-icon="settings"></span>
-        </button>
+        <a class="nav-link" id="search-nav" href="/" data-nav aria-current="page"><span data-icon="search"></span>查词</a>
+        <a class="nav-link" id="favorites-nav" href="/favorites" data-nav><span data-icon="bookmark"></span>生词本<span id="saved-count" class="nav-count" hidden></span></a>
+        <button class="icon-button settings-trigger" type="button" data-action="settings" aria-label="AI 设置" title="AI 设置"><span data-icon="settings"></span></button>
       </nav>
     </div>
   </header>
+  <main id="app" class="main" tabindex="-1"></main>
 
-  <main class="frame main">
-    <section class="hero" id="hero" aria-labelledby="main-heading">
-      <img class="hero-image" src="/assets/forest-light.webp" alt="" fetchpriority="high" width="1380" height="690">
-      <div class="hero-content">
-        <h1 id="main-heading">英汉词典</h1>
-        <p>查询英语单词、短语或中文释义。</p>
-        <form class="search-box" id="search-form" role="search">
-          <span class="search-icon" data-icon="search"></span>
-          <input type="search" id="query" name="q" aria-label="输入要查询的词语" placeholder="查找词语" autocomplete="off" maxlength="80" required>
-          <button type="button" class="clear-search" id="clear-query" data-action="clear" aria-label="清空搜索" title="清空搜索" hidden><span data-icon="close"></span></button>
-          <button type="submit" class="search-submit">搜索<span data-icon="arrow-right"></span></button>
-        </form>
-        <div class="quick-search" aria-label="快速查询">
-          <span>试试</span>
-          <button type="button" data-action="lookup" data-query="resilience" lang="en">resilience</button>
-          <button type="button" data-action="lookup" data-query="break the ice" lang="en">break the ice</button>
-          <button type="button" data-action="lookup" data-query="苹果">苹果</button>
-        </div>
+  <footer class="footer">
+    <div class="frame footer-inner">
+      <span class="footer-count"><span data-icon="database"></span><span id="dictionary-size">本地词库</span></span>
+      <div class="footer-links">
+        <a href="https://github.com/skywind3000/ECDICT" target="_blank" rel="noopener noreferrer">词库来源</a>
+        <button type="button" data-action="settings">DeepSeek 设置</button>
       </div>
-    </section>
-
-    <section class="saved-intro" id="saved-intro" aria-labelledby="saved-heading" hidden>
-      <h1 id="saved-heading">生词本</h1>
-      <p>回顾你收藏的词语。</p>
-    </section>
-
-    <div class="workspace" id="workspace">
-      <aside class="sidebar" aria-label="词条列表">
-        <section class="panel results-panel" id="results" aria-labelledby="results-heading">
-          <div class="panel-heading">
-            <h2 id="results-heading">搜索结果</h2>
-            <span class="result-count" id="result-count"></span>
-          </div>
-          <div id="result-list" class="result-list"></div>
-        </section>
-        <section class="panel related-panel" id="related" aria-labelledby="related-heading" hidden>
-          <div class="panel-heading">
-            <h2 id="related-heading"><span data-icon="related"></span>关联词</h2>
-          </div>
-          <div id="related-list" class="related-list"></div>
-        </section>
-        <section class="panel recent-panel" id="recent" aria-labelledby="recent-heading" hidden>
-          <div class="panel-heading">
-            <h2 id="recent-heading"><span data-icon="history"></span>最近查询</h2>
-            <button id="clear-recent" class="text-button" type="button" data-action="clear-history">清除</button>
-          </div>
-          <div id="recent-list" class="recent-list"></div>
-        </section>
-      </aside>
-
-      <article class="panel detail-panel" id="detail" aria-label="词条详情" tabindex="-1">
-        <div class="detail-placeholder"><p>正在载入词条…</p></div>
-      </article>
     </div>
+  </footer>
 
-    <footer class="footer">
-      <span><span data-icon="database"></span><span id="dictionary-size">本地词库</span></span>
-      <span class="footer-links">
-        <a class="text-button" href="https://github.com/skywind3000/ECDICT" target="_blank" rel="noopener noreferrer">词库来源</a>
-        <button type="button" class="text-button" data-action="settings">DeepSeek 设置<span data-icon="chevron"></span></button>
-      </span>
-    </footer>
-  </main>
-
-  <dialog class="settings-dialog" id="settings-dialog" aria-labelledby="settings-heading">
-    <form method="dialog" class="dialog-top">
-      <div class="dialog-icon" data-icon="sparkles"></div>
+  <dialog class="dialog settings-dialog" id="settings-dialog" aria-labelledby="settings-heading">
+    <form method="dialog" class="dialog-header">
+      <h2 id="settings-heading">DeepSeek 设置</h2>
       <button class="icon-button" type="submit" aria-label="关闭设置"><span data-icon="close"></span></button>
     </form>
-    <h2 id="settings-heading">DeepSeek 设置</h2>
-    <p id="ai-status" class="connection-status">正在读取服务状态…</p>
-    <p>本地词库和缓存都没有命中时，词典才会请求 DeepSeek 生成释义。生成的词条会保存在服务器上。</p>
-    <p>在部署环境中设置 <code>DEEPSEEK_API_KEY</code> 后重新部署或重启应用。受限网络还需允许访问 <code>api.deepseek.com</code>。</p>
+    <div class="dialog-content">
+      <p id="ai-status" class="connection-status">正在读取服务状态…</p>
+      <p>本地词库和缓存都没有命中时，词典才会请求 DeepSeek 生成释义。生成结果会保存在服务器缓存中。</p>
+      <p>在部署环境中设置 <code>DEEPSEEK_API_KEY</code> 后重新部署或重启应用。受限网络还需允许访问 <code>api.deepseek.com</code>。</p>
+    </div>
   </dialog>
+  <dialog class="dialog" id="library-dialog" aria-labelledby="library-dialog-title"></dialog>
 
   <div id="announcement" class="visually-hidden" role="status" aria-live="polite"></div>
   <div id="toast" class="toast" role="status" hidden></div>

@@ -39,6 +39,10 @@ test('Vercel function routes serve the dictionary with pre-parsed JSON bodies', 
   const rewritten = await fetch(`${origin}/api/[action]?action=info`);
   assert.equal(rewritten.status, 200);
   assert.equal((await rewritten.json()).entries, 30009);
+
+  const candidates = await fetch(`${origin}/api/[action]?action=suggestions&q=app`);
+  assert.equal(candidates.status, 200);
+  assert.ok((await candidates.json()).entries.some(entry => entry.word === 'apple'));
 });
 
 test('separate Vercel lookup instances share positive and negative results through the cache', async () => {

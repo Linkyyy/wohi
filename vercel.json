@@ -8,6 +8,10 @@
       "maxDuration": 35
     }
   },
+  "rewrites": [
+    { "source": "/results", "destination": "/index.html" },
+    { "source": "/favorites", "destination": "/index.html" }
+  ],
   "headers": [
     {
       "source": "/(.*)",

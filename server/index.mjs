@@ -7,9 +7,15 @@ import { createLookup } from './lookup.mjs';
 import { openSqliteCache } from './sqlite-cache.mjs';
 
 const DEFAULT_CACHE = fileURLToPath(new URL('../.runtime/lexicon.sqlite', import.meta.url));
+const PAGE = ['index.html', 'text/html; charset=utf-8'];
 const ASSETS = new Map([
-  ['/', ['index.html', 'text/html; charset=utf-8']],
+  ['/', PAGE],
+  ['/results', PAGE],
+  ['/favorites', PAGE],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
+  ['/ui.js', ['ui.js', 'text/javascript; charset=utf-8']],
+  ['/search-box.js', ['search-box.js', 'text/javascript; charset=utf-8']],
+  ['/favorites.js', ['favorites.js', 'text/javascript; charset=utf-8']],
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
   ['/assets/forest-light.webp', ['assets/forest-light.webp', 'image/webp']],
   ['/assets/instrument-serif.woff2', ['assets/instrument-serif.woff2', 'font/woff2']],
@@ -27,7 +33,7 @@ export function createApp({
     response.setHeader('Referrer-Policy', 'same-origin');
     response.setHeader('Content-Security-Policy', "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'");
     try {
-      const { pathname } = new URL(request.url, 'http://localhost');
+      const pathname = new URL(request.url, 'http://localhost').pathname.replace(/\/$/, '') || '/';
       if (pathname.startsWith('/api/')) return serveDictionaryApi(request, response, dictionary);
       if (['GET', 'HEAD'].includes(request.method) && ASSETS.has(pathname)) {
         const [file, contentType] = ASSETS.get(pathname);

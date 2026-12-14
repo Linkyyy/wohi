@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 
 const RESULT_LIMIT = 24;
+const SUGGESTION_LIMIT = 7;
 
 export function normalizeQuery(text) {
   return text.normalize('NFKC').trim().toLowerCase()
@@ -34,14 +35,14 @@ function index(item, corpus) {
   };
 }
 
-function matchScore(row, key, inChinese) {
+function matchScore(row, key, inChinese, minPrefixLength) {
   if (row.word === key) return 0;
   if (row.aliases.includes(key) || row.forms.includes(key)) return 1;
   if (inChinese) {
     if (row.terms.includes(key)) return 2;
     if (row.glosses.some(gloss => gloss.startsWith(key))) return 3;
     if (key.length > 1 && row.glosses.some(gloss => gloss.includes(key))) return 4;
-  } else if (key.length > 1 && row.word.startsWith(key)) {
+  } else if (key.length >= minPrefixLength && row.word.startsWith(key)) {
     return 2;
   }
   return Infinity;
@@ -66,16 +67,33 @@ export function loadDictionary() {
     rows.push(row);
     byWord.set(key, row.entry);
   }
+
+  function findMatches(query, minPrefixLength = 2) {
+    const key = normalizeQuery(query);
+    if (!key) return [];
+    const inChinese = /\p{Script=Han}/u.test(key);
+    const matches = [];
+    for (const row of rows) {
+      const score = matchScore(row, key, inChinese, minPrefixLength);
+      if (Number.isFinite(score)) matches.push({ entry: row.entry, score });
+    }
+    return matches.sort((first, second) => first.score - second.score);
+  }
+
   return {
     count: rows.length,
+    suggest(query) {
+      const matches = findMatches(query, 1);
+      const entries = matches.slice(0, SUGGESTION_LIMIT).map(({ entry }) => ({
+        id: entry.id,
+        word: entry.word,
+        phonetic: entry.phonetic,
+        gloss: entry.meanings[0].zh
+      }));
+      return { entries, total: matches.length };
+    },
     search(query) {
-      const key = normalizeQuery(query);
-      if (!key) return { entries: [], total: 0 };
-      const inChinese = /\p{Script=Han}/u.test(key);
-      const matches = rows
-        .map(row => ({ entry: row.entry, score: matchScore(row, key, inChinese) }))
-        .filter(({ score }) => Number.isFinite(score))
-        .sort((first, second) => first.score - second.score);
+      const matches = findMatches(query);
       const entries = matches.slice(0, RESULT_LIMIT).map(({ entry }) => ({
         ...entry,
         related: entry.related.map(word => {

@@ -6,6 +6,14 @@ function aiResult(entry, source) {
   return { entries, total: entries.length, status: entry ? 'ok' : 'not_found', source };
 }
 
+function validateQuery(input) {
+  const query = typeof input === 'string' ? input.trim() : '';
+  if (!query || [...query].length > 80 || !/[\p{L}\p{N}]/u.test(query)) {
+    throw new LookupError(400, 'invalid_query', '请输入 1–80 个字符的词语。');
+  }
+  return query;
+}
+
 export function createLookup({
   cache,
   generate,
@@ -19,10 +27,7 @@ export function createLookup({
   let requests = [];
 
   async function lookup(input) {
-    const query = typeof input === 'string' ? input.trim() : '';
-    if (!query || [...query].length > 80 || !/[\p{L}\p{N}]/u.test(query)) {
-      throw new LookupError(400, 'invalid_query', '请输入 1–80 个字符的词语。');
-    }
+    const query = validateQuery(input);
     const local = dictionary.search(query);
     if (local.entries.length) return { ...local, source: 'local', status: 'ok' };
 
@@ -49,5 +54,10 @@ export function createLookup({
     return job;
   }
 
-  return { count: dictionary.count, aiConfigured: Boolean(generate), lookup };
+  return {
+    count: dictionary.count,
+    aiConfigured: Boolean(generate),
+    suggest: input => dictionary.suggest(validateQuery(input)),
+    lookup
+  };
 }
