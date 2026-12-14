@@ -44,6 +44,7 @@ let disconnectSearch;
 let modal;
 let toastTimer;
 const folderPositions = new Map();
+const menuDialogs = new Set();
 
 function readLanguage() {
   try {
@@ -172,7 +173,12 @@ mobileLayout.addEventListener('change', () => {
 });
 for (const dialog of [accountDialog, settings]) {
   dialog.addEventListener('close', () => {
-    if (mobileLayout.matches && page !== 'results' && document.activeElement === document.body) mobileNav.focus();
+    if (!menuDialogs.delete(dialog)) return;
+    requestAnimationFrame(() => {
+      if (mobileLayout.matches && page !== 'results' && !document.querySelector('dialog[open]')) {
+        mobileNav.focus({ preventScroll: true });
+      }
+    });
   });
 }
 window.visualViewport?.addEventListener('resize', updateVisualViewport);
@@ -660,6 +666,8 @@ app.addEventListener('change', event => {
 document.addEventListener('click', async event => {
   if (mobileNav.getAttribute('aria-expanded') === 'true' && !mobileNav.contains(event.target)) {
     const action = event.target.closest('#site-navigation button');
+    if (action?.id === 'account-button') menuDialogs.add(accountDialog);
+    else if (action?.dataset.action === 'settings') menuDialogs.add(settings);
     if (action || !siteNav.contains(event.target)) toggleMobileNav(false);
   }
   const link = event.target.closest('a[data-nav]');
