@@ -1,0 +1,85 @@
+{
+  "run": {
+    "examples": [
+      {"en":"The buses run every twenty minutes.","zh":"公交车每二十分钟一班。"},
+      {"en":"This program runs on older computers.","zh":"这个程序可以在较旧的电脑上运行。"}
+    ],
+    "related":[{"word":"jog","type":"see_also"},{"word":"run a business","type":"collocation"}]
+  },
+  "happy": {
+    "examples":[{"en":"I'm happy to see you again.","zh":"很高兴再次见到你。"}],
+    "related":[{"word":"sad","type":"antonym"},{"word":"glad","type":"synonym"}]
+  },
+  "book": {
+    "examples":[{"en":"She opened the book to the last page.","zh":"她把书翻到最后一页。"},{"en":"You can book your flight online.","zh":"你可以在网上预订机票。"}],
+    "related":[{"word":"reserve","type":"synonym","zh":"预订，保留（座位等）"},{"word":"book a table","type":"collocation"}]
+  },
+  "light": {
+    "examples":[{"en":"Could you turn off the light, please?","zh":"请你把灯关一下好吗？"},{"en":"This bag is light enough to carry with one hand.","zh":"这个包很轻，用一只手就能提。"}],
+    "related":[{"word":"heavy","type":"antonym"},{"word":"turn off the light","type":"collocation"}]
+  },
+  "important": {
+    "examples":[{"en":"It's important to save a copy of your work.","zh":"给自己的作品留一份备份很重要。"}],
+    "related":[{"word":"significant","type":"synonym"},{"word":"unimportant","type":"antonym"}]
+  },
+  "improve": {
+    "examples":[{"en":"Reading aloud helped me improve my pronunciation.","zh":"出声朗读帮助我改善了发音。"}],
+    "related":[{"word":"get better","type":"synonym"},{"word":"improve your pronunciation","type":"collocation"}]
+  },
+  "difficult": {
+    "examples":[{"en":"It was difficult to hear what she was saying.","zh":"很难听清她在说什么。"}],
+    "related":[{"word":"easy","type":"antonym"},{"word":"hard","type":"synonym"}]
+  },
+  "apple": {
+    "examples":[{"en":"That apple tastes a little sour.","zh":"那个苹果吃起来有点酸。"}],
+    "related":[{"word":"fruit","type":"see_also"},{"word":"apple juice","type":"collocation"}]
+  },
+  "study": {
+    "examples":[{"en":"I'm studying English for a trip abroad.","zh":"我在为出国旅行学英语。"},{"en":"The study looked at how children learn to read.","zh":"这项研究考察了孩子如何学习阅读。"}],
+    "related":[{"word":"learn","type":"see_also"},{"word":"research","type":"synonym"}]
+  },
+  "learn": {
+    "examples":[{"en":"My grandfather learned to swim at sixty.","zh":"我爷爷六十岁时学会了游泳。"}],
+    "related":[{"word":"teach","type":"see_also"},{"word":"learn from mistakes","type":"collocation"}]
+  },
+  "decide": {
+    "examples":[{"en":"We decided to take the train instead.","zh":"我们决定改坐火车。"}],
+    "related":[{"word":"choose","type":"synonym"},{"word":"decision","type":"see_also"}]
+  },
+  "different": {
+    "examples":[{"en":"This route is different from the one we took yesterday.","zh":"这条路线和我们昨天走的那条不同。"}],
+    "related":[{"word":"same","type":"antonym"},{"word":"different from","type":"collocation"}]
+  },
+  "quiet": {
+    "examples":[{"en":"The street is usually quiet after ten.","zh":"这条街十点以后通常很安静。"}],
+    "related":[{"word":"noisy","type":"antonym"},{"word":"silent","type":"see_also"}]
+  },
+  "remember": {
+    "examples":[{"en":"Remember to bring your passport.","zh":"记得带上护照。"}],
+    "related":[{"word":"forget","type":"antonym"},{"word":"recall","type":"synonym"}]
+  },
+  "borrow": {
+    "examples":[{"en":"Can I borrow your pen for a minute?","zh":"我能借用一下你的笔吗？"}],
+    "related":[{"word":"lend","type":"see_also"},{"word":"borrow a book","type":"collocation"}]
+  },
+  "lend": {
+    "examples":[{"en":"She lent me her umbrella when it started to rain.","zh":"下雨时，她把伞借给了我。"}],
+    "related":[{"word":"borrow","type":"see_also"},{"word":"lend a hand","type":"collocation"}]
+  },
+  "beautiful": {
+    "examples":[{"en":"The garden looks beautiful in spring.","zh":"这座花园春天看起来很美。"}],
+    "related":[{"word":"lovely","type":"synonym"},{"word":"ugly","type":"antonym"}]
+  },
+  "efficient": {
+    "examples":[{"en":"This heater is more efficient than our old one.","zh":"这台取暖器比我们以前用的那台效率更高。"}],
+    "related":[{"word":"inefficient","type":"antonym"},{"word":"energy efficient","type":"collocation"}]
+  },
+  "manage": {
+    "examples":[{"en":"Did you manage to get a ticket?","zh":"你设法买到票了吗？"},{"en":"She manages a team of five engineers.","zh":"她管理一个由五名工程师组成的团队。"}],
+    "related":[{"word":"handle","type":"synonym"},{"word":"manage a team","type":"collocation"}]
+  },
+  "change": {
+    "examples":[{"en":"We had to change buses at the station.","zh":"我们得在车站换乘公交车。"}],
+    "related":[{"word":"alter","type":"synonym"},{"word":"change your mind","type":"collocation"}]
+  }
+}

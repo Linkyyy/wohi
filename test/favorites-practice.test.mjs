@@ -29,7 +29,12 @@ test('Excel, CSV, TSV and JSON exports import again with Chinese, Japanese and f
     ...word('猫', 'ja', '猫，家养动物', 'ねこ'),
     examples: [{ ja: '猫が好きです。', zh: '我喜欢猫。' }]
   };
-  const english = word('=literal', 'en', '字符串 "范例"');
+  const english = {
+    ...word('=literal', 'en', '字符串 "范例"'),
+    examples: [{ en: 'Keep the literal text.', source: 'wordnet' }],
+    levels: ['B2'],
+    related: [{ word: 'figurative', type: 'antonym' }]
+  };
   const snapshot = {
     entries: [cat, english], folders: [
       { id: 'f-ja', name: '日语', entryIds: [cat.id, english.id] },
@@ -49,7 +54,14 @@ test('Excel, CSV, TSV and JSON exports import again with Chinese, Japanese and f
     const terms = library.entries(folder.id);
     assert.equal(terms.find(item => item.word === '猫').reading, 'ねこ');
     assert.equal(terms.find(item => item.word === '=literal').meanings[0].zh, '字符串 "范例"');
-    if (format === 'json') assert.deepEqual(terms.find(item => item.word === '猫').examples, cat.examples);
+    if (format === 'json') {
+      assert.deepEqual(terms.find(item => item.word === '猫').examples, cat.examples);
+      const restored = terms.find(item => item.word === '=literal');
+      assert.deepEqual(restored.levels, english.levels);
+      assert.equal(restored.examples[0].source, 'wordnet');
+      assert.equal(restored.examples[0].en, 'Keep the literal text.');
+      assert.equal(restored.related[0].type, 'antonym');
+    }
     const review = library.folders().find(item => item.name === '复习');
     assert.deepEqual(selectFavorites(library.snapshot(), review.id).entries.map(item => item.word), ['猫']);
   }

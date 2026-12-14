@@ -31,10 +31,11 @@ function index(item, corpus) {
       word: item.word,
       phonetic: item.phonetic,
       pos,
+      levels: item.levels ?? [],
       meanings: item.meanings,
       english: item.english ?? [],
       examples: item.examples ?? [],
-      related: item.related ?? [],
+      related: (item.related ?? []).map(value => typeof value === 'string' ? { word: value } : value),
       origin: 'local',
       corpus
     }
@@ -58,6 +59,12 @@ export function loadDictionary(custom = []) {
   const featured = JSON.parse(readFileSync(new URL('../data/featured.json', import.meta.url), 'utf8'));
   const compressed = readFileSync(new URL('../data/ecdict.json.gz', import.meta.url));
   const ecdict = JSON.parse(gunzipSync(compressed).toString('utf8'));
+  const study = JSON.parse(readFileSync(new URL('../data/english-study.json', import.meta.url), 'utf8'));
+  const supplemental = readFileSync(new URL('../data/english-study.json.gz', import.meta.url));
+  const metadata = new Map(JSON.parse(gunzipSync(supplemental).toString('utf8')).map(([word, pos, examples, related, levels]) => [
+    word, { pos, examples: examples.map(en => ({ en, source: 'wordnet' })),
+      related: related.map(([word, type]) => ({ word, type })), levels }
+  ]));
   const rows = [];
   const byWord = new Map();
   function add(item, corpus) {
@@ -92,11 +99,47 @@ export function loadDictionary(custom = []) {
     return matches.sort((first, second) => first.score - second.score);
   }
 
+  function enrich(entry) {
+    const base = metadata.get(entry.word.normalize('NFKC').trim().replace(/\s+/g, ' '));
+    const authored = Object.hasOwn(study, entry.word) ? study[entry.word] : null;
+    const parts = entry.pos.split(' / ').filter(Boolean);
+    for (const part of base?.pos ?? []) {
+      if (part === 'v.' && parts.some(value => ['vt.', 'vi.', 'v.i.', 'v.t.', 'phr. v.'].includes(value))) continue;
+      if (part === 'adj.' && parts.includes('a.')) continue;
+      if (!parts.includes(part)) parts.push(part);
+    }
+    const unique = (items, key) => {
+      const used = new Set();
+      return items.filter(item => {
+        const value = key(item);
+        if (used.has(value)) return false;
+        used.add(value);
+        return true;
+      });
+    };
+    const examples = unique([...entry.examples, ...(authored?.examples ?? []), ...(base?.examples ?? [])],
+      item => item.en.trim().toLowerCase().replace(/[.!?]+$/, ''));
+    const links = [...entry.related, ...(authored?.related ?? []), ...(base?.related ?? [])];
+    const typed = new Set(links.filter(item => item.type).map(item => normalizeQuery(item.word)));
+    const related = unique(links.filter(item => item.type || !typed.has(normalizeQuery(item.word))),
+      item => normalizeQuery(item.word) + ':' + (item.type ?? ''));
+    return {
+      ...entry,
+      pos: parts.join(' / '),
+      levels: entry.levels.length ? entry.levels : base?.levels ?? [],
+      examples: examples.slice(0, 4),
+      related: related.slice(0, 14).map(item => {
+        const other = byWord.get(normalizeQuery(item.word));
+        return other ? { ...item, word: other.word, zh: item.zh ?? other.meanings[0].zh } : item;
+      })
+    };
+  }
+
   return {
     count: rows.length,
     exportEntries: () => rows.map(({ entry, forms, aliases }) => ({
       word: entry.word, phonetic: entry.phonetic, meanings: entry.meanings,
-      english: entry.english, examples: entry.examples, related: entry.related, forms, aliases
+      english: entry.english, examples: entry.examples, related: entry.related, levels: entry.levels, forms, aliases
     })),
     suggest(query) {
       const matches = findMatches(query, 1);
@@ -110,13 +153,7 @@ export function loadDictionary(custom = []) {
     },
     search(query) {
       const matches = findMatches(query);
-      const entries = matches.slice(0, RESULT_LIMIT).map(({ entry }) => ({
-        ...entry,
-        related: entry.related.map(word => {
-          const other = byWord.get(normalizeQuery(word));
-          return other ? { word: other.word, zh: other.meanings[0].zh } : { word };
-        })
-      }));
+      const entries = matches.slice(0, RESULT_LIMIT).map(({ entry }) => enrich(entry));
       return { entries, total: matches.length };
     }
   };

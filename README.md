@@ -106,6 +106,8 @@ for (const { query, status, entries } of results) {
 
 内置词库包含 30,000 条从 ECDICT 按语料词频选取的记录，以及附有双语例句的自制词条。扣除重合记录后共 30,009 条。本地释义不需要联网，音标和英文释义以来源词条的收录情况为准。[ECDICT](https://github.com/skywind3000/ECDICT) · [MIT 许可](data/LICENSE-ECDICT)
 
+英汉词条会补充 Open English WordNet 的词性、用法例句、近义词和反义词，以及 CEFR-J 和 Octanove 的 A1–C2 参考等级。等级按词头汇总，适用等级会随词义和用法变化。收藏 JSON 可保留例句、等级及关联类型。管理后台的词库包保存自带字段，查询时会从站内公共资料补充参考信息。[英语数据来源和重建说明](data/SOURCES-English.md)
+
 自制词条保存在 [data/featured.json](data/featured.json)。如需重建 ECDICT 子集，下载固定版本的 CSV 后运行以下命令。脚本会核对文件校验和。
 
 ```sh

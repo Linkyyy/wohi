@@ -10,7 +10,7 @@ export const UPLOAD_LIMIT = PART_SIZE * PART_COUNT + 1024;
 const MAX_EXPANDED = 50 * 1024 * 1024;
 const invalid = message => new LookupError(400, 'invalid_wordpack', message);
 const sourceLinks = {
-  en: 'https://github.com/Linkyyy/woji/blob/main/data/LICENSE-ECDICT',
+  en: 'https://github.com/Linkyyy/woji/blob/main/data/SOURCES-English.md',
   ja: 'https://github.com/Linkyyy/woji/blob/main/data/SOURCES-Japanese.md'
 };
 
@@ -37,17 +37,20 @@ function cleanEntry(item, language) {
   if (!meanings.length) throw invalid('词条缺少中文释义。');
   const optional = {
     aliases: list(item.aliases, text => string(text, 160)),
-    related: list(item.related, value => language === 'ja' && typeof value === 'object' && value
+    levels: list(item.levels, level => string(level, 2), 6).filter(level =>
+      (language === 'ja' ? /^N[1-5]$/ : /^[ABC][12]$/).test(level)),
+    related: list(item.related, value => typeof value === 'object' && value
       ? { word: string(value.word, 160), type: string(value.type ?? '', 30) } : string(value, 160)),
     examples: list(item.examples, value => ({
       [language]: string(value?.[language], 3500), zh: string(value?.zh ?? '', 3500),
       ...(language === 'ja' && value?.en ? { en: string(value.en, 3500) } : {}),
       ...(language === 'ja' && value?.source === 'tatoeba' && /^\d+$/.test(value.sourceId)
-        ? { source: 'tatoeba', sourceId: string(value.sourceId, 20) } : {})
+        ? { source: 'tatoeba', sourceId: string(value.sourceId, 20) } : {}),
+      ...(language === 'en' && value?.source === 'wordnet' ? { source: 'wordnet' } : {})
     }))
   };
   return language === 'ja' ? {
-    word, meanings, ...optional, levels: list(item.levels, level => string(level, 2), 5).filter(level => /^N[1-5]$/.test(level)), readings: list(item.readings, text => string(text, 160)),
+    word, meanings, ...optional, readings: list(item.readings, text => string(text, 160)),
     glosses: item.glosses?.length ? list(item.glosses, text => string(text, 6000)) : meanings.map(value => value.zh),
     romaji: string(item.romaji ?? '', 300), pos: string(item.pos ?? '', 300)
   } : {

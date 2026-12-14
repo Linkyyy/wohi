@@ -21,7 +21,7 @@ function validateEntry(entry) {
     || !entry.meanings.every(meaning => isText(meaning?.zh, 6000))
     || (entry.english !== undefined && !hasStrings(entry.english, 100, 6000))
     || (entry.examples !== undefined && (!Array.isArray(entry.examples)
-      || !entry.examples.every(item => isText(item?.[language], 3500) && (isText(item.zh, 3500) || language === 'ja' && isText(item.en, 3500)))))
+      || !entry.examples.every(item => isText(item?.[language], 3500) && (language === 'en' || isText(item.zh, 3500) || isText(item.en, 3500)))))
     || (entry.related !== undefined && (!Array.isArray(entry.related)
       || !entry.related.every(item => isText(item?.word, 180))))) throw invalid();
   return entry;

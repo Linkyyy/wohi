@@ -27,8 +27,10 @@ const icons = {
 };
 
 const posLabels = {
-  'n.': '名词', 'v.': '动词', 'vi.': '不及物动词', 'vt.': '及物动词', 'adj.': '形容词',
+  'n.': '名词', 'v.': '动词', 'vi.': '不及物动词', 'v.i.': '不及物动词', 'vt.': '及物动词', 'v.t.': '及物动词', 'adj.': '形容词', 'a.': '形容词',
   'adv.': '副词', 'interj.': '感叹词', 'prep.': '介词', 'pron.': '代词',
+  'art.': '冠词', 'det.': '限定词', 'num.': '数词', 'aux.': '助动词', 'modal': '情态动词',
+  'int.': '感叹词', 'abbr.': '缩写',
   'conj.': '连词', 'phrase': '短语', 'phr. v.': '动词短语', 'idiom': '习语'
 };
 
@@ -37,7 +39,7 @@ export const DICTIONARIES = {
     label: '英语', heading: '英汉词典', hint: '查询英语单词、短语与中文释义。',
     input: '查询英语单词、短语或中文', placeholder: '输入要查的词语', voice: 'en-US',
     samples: ['serendipity', 'break the ice', '苹果'],
-    source: 'https://github.com/skywind3000/ECDICT'
+    source: 'https://github.com/Linkyyy/woji/blob/main/data/SOURCES-English.md'
   },
   ja: {
     label: '日语', heading: '日汉词典', hint: '支持日语汉字、假名、罗马字和中文反查。',
@@ -92,7 +94,7 @@ function entryMeanings(entry, language) {
   return `<section class="entry-section" aria-labelledby="meaning-heading">
     <h2 id="meaning-heading">释义</h2>
     <ol class="meaning-list">${entry.meanings.map(meaning => `<li class="meaning">
-      <div class="meaning-zh">${meaning.pos ? `<span class="pos-tag">${escapeHtml(meaning.pos)}</span>` : ''}<span>${escapeHtml(meaning.zh)}</span></div>
+      <div class="meaning-zh">${meaning.pos ? `<span class="pos-tag">${escapeHtml(Object.hasOwn(posLabels, meaning.pos) ? posLabels[meaning.pos] : meaning.pos)}</span>` : ''}<span>${escapeHtml(meaning.zh)}</span></div>
       ${meaning[language] ? `<p class="meaning-original" lang="${language}">${escapeHtml(meaning[language])}</p>` : ''}
     </li>`).join('')}</ol>
   </section>`;
@@ -108,14 +110,17 @@ function entryEnglish(entry) {
 
 function entryExamples(entry, language) {
   if (!entry.examples?.length) return '';
+  const bilingual = entry.examples.some(example => example.zh || language === 'ja' && example.en);
   return `<section class="entry-section" aria-labelledby="examples-heading">
-    <h2 id="examples-heading">双语例句</h2>
+    <h2 id="examples-heading">${bilingual ? '双语例句' : '例句'}</h2>
     <ol class="example-list">${entry.examples.map(example => `<li class="example">
       <div><p class="example-original" lang="${language}">${escapeHtml(example[language])}</p>
         ${example.zh ? `<p class="example-zh">${escapeHtml(example.zh)}</p>`
-          : example.en ? `<p class="example-zh" lang="en">${escapeHtml(example.en)}</p>` : ''}
+          : language === 'ja' && example.en ? `<p class="example-zh" lang="en">${escapeHtml(example.en)}</p>` : ''}
         ${example.source === 'tatoeba' && /^\d{1,20}$/.test(example.sourceId ?? '')
           ? `<a class="example-source" href="https://tatoeba.org/en/sentences/show/${example.sourceId}" target="_blank" rel="noopener noreferrer">Tatoeba</a>` : ''}
+        ${example.source === 'wordnet'
+          ? '<a class="example-source" href="https://github.com/Linkyyy/woji/blob/main/data/SOURCES-English.md" target="_blank" rel="noopener noreferrer">Open English WordNet</a>' : ''}
       </div>
       ${iconButton('speak', '播放例句', 'speaker', `data-language="${language}" data-speech="${escapeHtml(example[language])}"`)}
     </li>`).join('')}</ol>
@@ -127,7 +132,7 @@ function entryRelated(entry, language) {
   const labels = { antonym: '反义词', variant: '异体写法', synonym: '近义词', collocation: '常见搭配', see_also: '参照词' };
   const groups = new Map();
   for (const item of entry.related) {
-    const label = language === 'ja' ? (Object.hasOwn(labels, item.type) ? labels[item.type] : '其他关联') : '';
+    const label = Object.hasOwn(labels, item.type) ? labels[item.type] : language === 'ja' ? '其他关联' : '';
     if (!groups.has(label)) groups.set(label, []);
     groups.get(label).push(item);
   }
@@ -142,11 +147,13 @@ function entryRelated(entry, language) {
 
 export function renderEntry(entry, source, saved) {
   const language = dictionaryLanguage(entry.language);
-  const pos = String(entry.pos ?? '').split(' / ').map(tag => posLabels[tag] ?? tag).filter(Boolean).join(' / ');
+  const pos = String(entry.pos ?? '').split(' / ').filter(Boolean).map(tag =>
+    Object.hasOwn(posLabels, tag) ? posLabels[tag] : tag);
   const longWord = entry.word.split(/[\s-]+/).some(part => part.length >= 15);
   const spoken = entry.readings?.[0] || entry.reading || entry.word;
-  const levels = language === 'ja' && Array.isArray(entry.levels)
-    ? entry.levels.filter(value => typeof value === 'string' && /^N[1-5]$/.test(value)) : [];
+  const japanese = language === 'ja';
+  const pattern = japanese ? /^N[1-5]$/ : /^[ABC][12]$/;
+  const levels = Array.isArray(entry.levels) ? entry.levels.filter(value => typeof value === 'string' && pattern.test(value)) : [];
   return `<article class="entry-card" aria-labelledby="entry-heading">
     <header class="entry-header">
       <div class="entry-top">
@@ -163,9 +170,9 @@ export function renderEntry(entry, source, saved) {
         ${iconButton('speak', '播放发音', 'speaker', `data-language="${language}" data-speech="${escapeHtml(spoken)}"`)}
       </div>
       <div class="entry-meta">
-        ${(language === 'ja' ? pos.split(' / ') : [pos]).filter(Boolean).map(label =>
+        ${[...new Set(pos)].map(label =>
           `<span class="entry-badge part-of-speech">${escapeHtml(label)}</span>`).join('')}
-        ${levels.length ? `<span class="entry-badge" title="日语能力考试备考词汇分级参考">JLPT ${levels.join(' / ')} 参考</span>` : ''}
+        ${levels.length ? `<span class="entry-badge" title="${japanese ? '日语能力考试备考词汇分级参考' : '来自 CEFR-J 和 Octanove 学习词表，按词头汇总'}">${japanese ? 'JLPT' : 'CEFR'} ${levels.join(' / ')} 参考</span>` : ''}
         ${sourceLabel(entry, source)}
       </div>
     </header>

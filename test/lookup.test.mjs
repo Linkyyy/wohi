@@ -40,6 +40,14 @@ test('local dictionary supports words, inflections, phrases and Chinese lookup w
     assert.equal(data.entries[0].word, headword);
     assert.ok(data.entries[0].meanings[0].zh);
   }
+  const happy = (await search(app.url, 'happy')).data.entries[0];
+  assert.deepEqual(happy.levels, ['A1']);
+  assert.ok(happy.pos.includes('a.') || happy.pos.includes('adj.'));
+  assert.ok(happy.examples.some(example => example.zh));
+  assert.ok(happy.related.some(item => item.type === 'antonym' && item.word === 'unhappy'));
+  const advanced = (await search(app.url, 'inscrutable')).data.entries[0];
+  assert.deepEqual(advanced.levels, ['C2']);
+  assert.ok(advanced.examples.some(example => example.source === 'wordnet' && example.en));
   assert.equal((await search(app.url, 'rare moonlit garden expression zz')).data.status, 'not_found');
   assert.equal((await search(app.url, '   ')).status, 400);
 });
