@@ -1,9 +1,11 @@
 import { createFavorites, DEFAULT_FOLDER, FAVORITES_KEY } from './favorites.js';
 import { connectSearchBox, searchBox, validatedQuery } from './search-box.js';
-import { bookmarkLabel, escapeHtml, icon, iconButton, renderEntry, resultPath } from './ui.js';
+import {
+  bookmarkLabel, dictionaryLanguage, DICTIONARIES, escapeHtml, homePath, icon, iconButton, renderEntry, resultPath
+} from './ui.js';
 
-const RECENT_KEY = 'lexicon.recent.v1';
-const sampleQueries = ['serendipity', 'break the ice', '苹果'];
+const RECENT_KEYS = { en: 'lexicon.recent.v1', ja: 'woji.recent.ja.v1' };
+const LANGUAGE_KEY = 'woji.dictionary-language.v1';
 const $ = id => document.getElementById(id);
 const app = $('app');
 const settings = $('settings-dialog');
@@ -16,7 +18,10 @@ try {
 } catch {
   storage = null;
 }
-let recent = readRecent();
+const recent = { en: readRecent('en'), ja: readRecent('ja') };
+const counts = new Map();
+let preferredLanguage = readLanguage();
+let language = preferredLanguage;
 let storageProblem = false;
 const favorites = createFavorites(storage, () => { storageProblem = true; });
 
@@ -28,27 +33,35 @@ let disconnectSearch;
 let modal;
 let toastTimer;
 
-function readRecent() {
+function readLanguage() {
   try {
-    const data = JSON.parse(storage?.getItem(RECENT_KEY) ?? '[]');
+    return dictionaryLanguage(storage?.getItem(LANGUAGE_KEY));
+  } catch {
+    return 'en';
+  }
+}
+
+function readRecent(selectedLanguage) {
+  try {
+    const data = JSON.parse(storage?.getItem(RECENT_KEYS[selectedLanguage]) ?? '[]');
     return Array.isArray(data) ? data.filter(item => typeof item === 'string').slice(0, 6) : [];
   } catch {
     return [];
   }
 }
 
-function saveRecent() {
+function saveRecent(selectedLanguage) {
   try {
-    storage?.setItem(RECENT_KEY, JSON.stringify(recent));
+    storage?.setItem(RECENT_KEYS[selectedLanguage], JSON.stringify(recent[selectedLanguage]));
   } catch {
     // Query history can still be used in the current session.
   }
 }
 
-function remember(query) {
+function remember(query, selectedLanguage) {
   if (!query) return;
-  recent = [query, ...recent.filter(item => item.toLowerCase() !== query.toLowerCase())].slice(0, 6);
-  saveRecent();
+  recent[selectedLanguage] = [query, ...recent[selectedLanguage].filter(item => item.toLowerCase() !== query.toLowerCase())].slice(0, 6);
+  saveRecent(selectedLanguage);
 }
 
 function toast(message) {
@@ -72,6 +85,7 @@ function updateNav() {
   const count = favorites.count();
   $('saved-count').textContent = count;
   $('saved-count').hidden = count === 0;
+  $('search-nav').href = homePath(language);
 }
 
 function folderPath(id = DEFAULT_FOLDER) {
@@ -81,7 +95,7 @@ function folderPath(id = DEFAULT_FOLDER) {
 function navigate(href, { replace = false, record = true } = {}) {
   const url = new URL(href, location.href);
   if (url.pathname === '/results' && !url.searchParams.has('folder') && record) {
-    remember(validatedQuery(url.searchParams.get('q')));
+    remember(validatedQuery(url.searchParams.get('q')), dictionaryLanguage(url.searchParams.get('lang')));
   }
   if (url.href !== location.href) {
     history[replace ? 'replaceState' : 'pushState'](null, '', url);
@@ -96,7 +110,9 @@ function initialRoute() {
   if (url.pathname === '/') {
     let destination;
     if (url.searchParams.get('view') === 'saved') destination = '/favorites';
-    else if (url.searchParams.has('q')) destination = resultPath(url.searchParams.get('q'), url.searchParams.get('entry'));
+    else if (url.searchParams.has('q')) destination = resultPath(url.searchParams.get('q'), {
+      entryId: url.searchParams.get('entry'), language: dictionaryLanguage(url.searchParams.get('lang'))
+    });
     if (destination) {
       history.replaceState(null, '', destination);
       return new URL(location.href);
@@ -106,30 +122,37 @@ function initialRoute() {
 }
 
 function bindSearch() {
-  disconnectSearch = connectSearchBox(
-    app.querySelector('.search-field'),
-    (query, entryId) => navigate(resultPath(query, entryId)),
-    () => toast('请输入 1–80 个字符的词语。')
-  );
+  disconnectSearch = connectSearchBox(app.querySelector('.search-field'), {
+    language,
+    onLookup: (query, entryId) => navigate(resultPath(query, { entryId, language })),
+    onInvalid: () => toast('请输入 1–80 个字符的词语。')
+  });
 }
 
 function termLink(query) {
-  return `<a class="chip" href="${escapeHtml(resultPath(query))}" data-nav>${escapeHtml(query)}</a>`;
+  return `<a class="chip" href="${escapeHtml(resultPath(query, { language }))}" data-nav>${escapeHtml(query)}</a>`;
 }
 
 function renderHome() {
+  const dictionary = DICTIONARIES[language];
+  const history = recent[language];
   document.title = 'woji';
   app.innerHTML = `<section class="home-page" aria-labelledby="home-heading">
     <div class="home-search">
-      <h1 id="home-heading">英汉词典</h1>
-      <p class="home-intro">查询英语单词、短语与中文释义。</p>
-      ${searchBox()}
-      <div class="home-samples"><span>试试</span><div class="word-chips">${sampleQueries.map(termLink).join('')}</div></div>
+      <nav class="language-switch" aria-label="词库语言">
+        ${Object.entries(DICTIONARIES).map(([code, entry]) =>
+          `<a href="${homePath(code)}" data-nav ${code === language ? 'aria-current="page"' : ''}>${entry.label}</a>`
+        ).join('')}
+      </nav>
+      <h1 id="home-heading">${dictionary.heading}</h1>
+      <p class="home-intro">${dictionary.hint}</p>
+      ${searchBox('', language)}
+      <div class="home-samples"><span>试试</span><div class="word-chips">${dictionary.samples.map(termLink).join('')}</div></div>
     </div>
-    ${recent.length ? `<section class="recent-searches" aria-labelledby="recent-heading">
+    ${history.length ? `<section class="recent-searches" aria-labelledby="recent-heading">
       <div class="section-bar"><h2 id="recent-heading">${icon('history')}最近查询</h2>
         <button class="text-button" type="button" data-action="clear-history">清除</button></div>
-      <div class="word-chips">${recent.map(termLink).join('')}</div>
+      <div class="word-chips">${history.map(termLink).join('')}</div>
     </section>` : ''}
   </section>`;
   bindSearch();
@@ -173,7 +196,7 @@ function displayResults() {
       case 'error':
         return placeholder('search', '查询未完成', result.error, 'retry', '重试');
       case 'invalid':
-        return placeholder('search', '开始查词', '输入英语单词、短语或中文。', 'focus-search', '输入词语');
+        return placeholder('search', '开始查词', `${DICTIONARIES[language].input}。`, 'focus-search', '输入词语');
       default:
         return placeholder('book', '没有找到词条', '请检查拼写，或试试更短的搜索词。', 'focus-search', '修改搜索词');
     }
@@ -187,8 +210,8 @@ async function renderResults(url) {
   document.title = query ? `${query} · woji` : '查询结果 · woji';
   app.innerHTML = `<section class="results-page" aria-label="查询结果">
     <div class="results-search">
-      <a class="back-link" href="${escapeHtml(fromFolder ? folderPath(fromFolder) : '/')}" data-nav>${icon('arrow-left')}${fromFolder ? '生词本' : '首页'}</a>
-      ${searchBox(query)}
+      <a class="back-link" href="${escapeHtml(fromFolder ? folderPath(fromFolder) : homePath(language))}" data-nav>${icon('arrow-left')}${fromFolder ? '生词本' : '首页'}</a>
+      ${searchBox(query, language)}
     </div>
     <div class="result-toolbar" id="result-toolbar" hidden></div>
     <div id="entry-region" aria-busy="true"></div>
@@ -216,7 +239,7 @@ async function renderResults(url) {
     const response = await fetch('/api/lookup', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query }),
+      body: JSON.stringify({ query, lang: language }),
       signal: controller.signal
     });
     const data = await response.json();
@@ -258,8 +281,13 @@ function renderFavorites(url = new URL(location.href)) {
           </div>
         </div>
         ${entries.length ? `<ul class="saved-list">${entries.map(entry => `<li class="saved-row">
-          <a data-nav href="${escapeHtml(resultPath(entry.lookupQuery || entry.word, entry.id, folderId))}">
-            <p class="saved-word"><strong lang="en">${escapeHtml(entry.word)}</strong>${entry.phonetic ? `<span>/${escapeHtml(entry.phonetic)}/</span>` : ''}</p>
+          <a data-nav href="${escapeHtml(resultPath(entry.lookupQuery || entry.word, {
+            entryId: entry.id, folderId, language: dictionaryLanguage(entry.language)
+          }))}">
+            <p class="saved-word"><strong lang="${dictionaryLanguage(entry.language)}">${escapeHtml(entry.word)}</strong>
+              ${entry.reading ? `<span lang="ja">${escapeHtml(entry.reading)}</span>` : ''}
+              ${entry.phonetic ? `<span>/${escapeHtml(entry.phonetic)}/</span>` : ''}
+            </p>
             <p class="saved-gloss">${escapeHtml(entry.meanings[0]?.zh)}</p>
           </a>
           ${iconButton('remove-word', '从此收藏夹移除', 'minus', `data-id="${escapeHtml(entry.id)}"`)}
@@ -284,8 +312,24 @@ function renderRoute() {
   const url = initialRoute();
   const path = url.pathname.replace(/\/$/, '');
   page = path === '/results' ? 'results' : path === '/favorites' ? 'favorites' : 'home';
+  const explicit = url.searchParams.get('lang');
+  if (page === 'home') {
+    language = dictionaryLanguage(explicit ?? history.state?.dictionaryLanguage ?? preferredLanguage);
+    history.replaceState({ ...history.state, dictionaryLanguage: language }, '', url);
+    if (preferredLanguage !== language) {
+      preferredLanguage = language;
+      try {
+        storage?.setItem(LANGUAGE_KEY, language);
+      } catch {
+        // Keep using the chosen dictionary until the browser is refreshed.
+      }
+    }
+  } else {
+    language = page === 'results' ? dictionaryLanguage(explicit) : preferredLanguage;
+  }
   document.body.dataset.page = page;
   updateNav();
+  loadStatus(language);
   if (page === 'results') renderResults(url);
   else if (page === 'favorites') renderFavorites(url);
   else renderHome();
@@ -327,7 +371,7 @@ function renderLibraryDialog() {
   if (modal.kind === 'choose') {
     libraryDialog.innerHTML = `${dialogHeader('收藏到收藏夹')}
       <div class="dialog-content">
-        <p class="dialog-word" lang="en">${escapeHtml(modal.entry.word)}</p>
+        <p class="dialog-word" lang="${dictionaryLanguage(modal.entry.language)}">${escapeHtml(modal.entry.word)}</p>
         <form id="membership-form" data-dialog-form="membership">
           <fieldset class="folder-options">
             <legend class="visually-hidden">选择收藏夹</legend>
@@ -445,23 +489,26 @@ libraryDialog.addEventListener('submit', event => {
   }
 });
 
-function speak(text) {
+function speak(text, selectedLanguage) {
   if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
     toast('当前浏览器不支持语音播放。');
     return;
   }
   const utterance = new SpeechSynthesisUtterance(text);
   const voices = speechSynthesis.getVoices();
-  const voice = voices.find(item => item.lang === 'en-US') ?? voices.find(item => /^en\b/i.test(item.lang));
+  const locale = dictionaryLanguage(selectedLanguage);
+  const { voice: preferredVoice, label } = DICTIONARIES[locale];
+  const voice = voices.find(item => item.lang === preferredVoice)
+    ?? voices.find(item => item.lang.toLowerCase().split('-')[0] === locale);
   if (voices.length && !voice) {
-    toast('未找到英语语音，请在系统设置中启用。');
+    toast(`未找到${label}语音，请在系统设置中启用。`);
     return;
   }
   if (voice) utterance.voice = voice;
-  utterance.lang = voice?.lang ?? 'en-US';
+  utterance.lang = voice?.lang ?? preferredVoice;
   utterance.rate = 0.9;
   utterance.onerror = event => {
-    if (!['canceled', 'interrupted'].includes(event.error)) toast('发音暂时不可用，请检查浏览器的英语语音设置。');
+    if (!['canceled', 'interrupted'].includes(event.error)) toast(`发音暂时不可用，请检查浏览器的${label}语音设置。`);
   };
   speechSynthesis.cancel();
   speechSynthesis.speak(utterance);
@@ -472,7 +519,8 @@ async function shareEntry() {
   if (!entry) return;
   const query = entry.origin === 'ai' ? entry.lookupQuery || result.query || entry.word : entry.word;
   try {
-    await navigator.clipboard.writeText(new URL(resultPath(query, entry.id), location.href).href);
+    const path = resultPath(query, { entryId: entry.id, language: dictionaryLanguage(entry.language) });
+    await navigator.clipboard.writeText(new URL(path, location.href).href);
     toast('已复制词条链接');
   } catch {
     toast('未能复制链接，请检查浏览器的剪贴板权限。');
@@ -502,7 +550,7 @@ document.addEventListener('click', event => {
     case 'settings': openPalettePicker(); break;
     case 'bookmark': chooseFolders(); break;
     case 'share': shareEntry(); break;
-    case 'speak': speak(button.dataset.speech); break;
+    case 'speak': speak(button.dataset.speech, button.dataset.language); break;
     case 'new-folder': showLibraryDialog({ kind: 'create' }); break;
     case 'rename-folder': showLibraryDialog({ kind: 'rename', id: folderId }); break;
     case 'delete-folder': showLibraryDialog({ kind: 'delete', id: folderId }); break;
@@ -520,8 +568,8 @@ document.addEventListener('click', event => {
       favoriteToast('已从此收藏夹移除');
       break;
     case 'clear-history':
-      recent = [];
-      saveRecent();
+      recent[language] = [];
+      saveRecent(language);
       app.querySelector('.recent-searches')?.remove();
       $('query')?.focus();
       toast('已清除查询记录');
@@ -551,12 +599,21 @@ window.addEventListener('storage', event => {
 });
 window.addEventListener('popstate', renderRoute);
 
-async function loadStatus() {
+async function loadStatus(selectedLanguage) {
+  const source = $('dictionary-source');
+  source.href = DICTIONARIES[selectedLanguage].source;
+  source.textContent = selectedLanguage === 'ja' ? '日汉词库来源' : '词库来源';
+  const suffix = selectedLanguage === 'ja' ? ' 个日语词条' : ' 个本地词条';
+  const counter = $('dictionary-size');
+  const known = counts.get(selectedLanguage);
+  counter.textContent = known ? known.toLocaleString('zh-CN') + suffix : DICTIONARIES[selectedLanguage].heading;
+  if (known) return;
   try {
-    const response = await fetch('/api/info');
+    const response = await fetch(`/api/info?${new URLSearchParams({ lang: selectedLanguage })}`);
     if (!response.ok) throw new Error('Unavailable');
     const data = await response.json();
-    $('dictionary-size').textContent = `${data.entries.toLocaleString('zh-CN')} 个本地词条`;
+    counts.set(selectedLanguage, data.entries);
+    if (language === selectedLanguage) counter.textContent = data.entries.toLocaleString('zh-CN') + suffix;
   } catch {
     // The footer can fall back to its general dictionary label.
   }
@@ -573,5 +630,4 @@ settings.addEventListener('change', event => {
   if (!event.target.matches('input[name="palette"]')) return;
   if (!themes.choose(event.target.value)) toast('配色已应用。浏览器存储不可用，本次选择仅保留在当前会话。');
 });
-loadStatus();
 renderRoute();

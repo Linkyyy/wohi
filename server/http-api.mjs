@@ -13,14 +13,14 @@ export async function serveDictionaryApi(request, response, dictionary, { route,
         response.setHeader('Allow', 'GET');
         return sendJson(response, 405, { code: 'method_not_allowed', message: '请使用 GET 请求。' });
       }
-      return sendJson(response, 200, { entries: dictionary.count });
+      return sendJson(response, 200, { entries: dictionary.count(url.searchParams.get('lang')) });
     }
     if (pathname === '/api/suggestions') {
       if (request.method !== 'GET') {
         response.setHeader('Allow', 'GET');
         return sendJson(response, 405, { code: 'method_not_allowed', message: '请使用 GET 请求。' });
       }
-      return sendJson(response, 200, dictionary.suggest(url.searchParams.get('q')));
+      return sendJson(response, 200, dictionary.suggest(url.searchParams.get('q'), url.searchParams.get('lang')));
     }
     if (pathname === '/api/lookup') {
       if (request.method !== 'POST') {
@@ -28,7 +28,7 @@ export async function serveDictionaryApi(request, response, dictionary, { route,
         return sendJson(response, 405, { code: 'method_not_allowed', message: '请使用 POST 请求。' });
       }
       const body = await readJson(request);
-      return sendJson(response, 200, await dictionary.lookup(body?.query));
+      return sendJson(response, 200, await dictionary.lookup(body?.query, body?.lang));
     }
     return sendJson(response, 404, { code: 'not_found', message: '找不到此接口。' });
   } catch (error) {

@@ -102,6 +102,7 @@
   --surface-tinted: color-mix(in srgb, var(--surface) 55%, var(--tint));
   --serif-cn: "Noto Serif CJK SC", "Songti SC", "SimSun", serif;
   --serif-en: "Source Serif 4", Georgia, serif;
+  --serif-ja: "Noto Serif CJK JP", "Yu Mincho", "Hiragino Mincho ProN", serif;
   --sans: system-ui, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
   font-family: var(--sans);
   color: var(--ink);
@@ -177,10 +178,33 @@ body[data-page="home"] .main {
 .home-page {
   width: min(658px, calc(100% - 40px));
   margin-inline: auto;
-  padding-block: clamp(80px, 15vh, 144px) 64px;
+  padding-block: clamp(66px, 12vh, 120px) 64px;
 }
 
 .home-search { text-align: center; }
+
+.language-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-bottom: 18px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-tinted);
+}
+
+.language-switch a {
+  min-width: 67px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 620;
+}
+
+.language-switch a:hover { background: var(--tint-strong); color: var(--ink); }
+.language-switch a[aria-current="page"] { background: var(--accent); color: var(--on-accent); }
 
 .home-search h1 {
   color: var(--ink);
@@ -376,6 +400,7 @@ body[data-page="home"] .main {
   overflow-wrap: anywhere;
 }
 .headword-long { text-wrap: balance; }
+.headword:lang(ja) { font-family: var(--serif-ja); font-weight: 700; letter-spacing: -.025em; }
 .entry-actions, .folder-actions { display: flex; flex: none; align-items: center; gap: 6px; }
 
 .bookmark-button {
@@ -398,6 +423,7 @@ body[data-page="home"] .main {
 
 .pronunciation {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 9px;
   margin-top: 10px;
@@ -406,6 +432,7 @@ body[data-page="home"] .main {
   overflow-wrap: anywhere;
 }
 
+.romaji { color: var(--quiet); font-size: 14px; }
 .pronunciation .icon-button { width: 32px; height: 31px; border-color: transparent; background: var(--tint); font-size: 16px; }
 .pronunciation .icon-button:hover { background: var(--tint-strong); }
 .entry-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
@@ -431,11 +458,11 @@ body[data-page="home"] .main {
 .meaning + .meaning { margin-top: 7px; }
 .meaning-zh { display: flex; align-items: baseline; gap: 8px; font-size: 17px; font-weight: 550; overflow-wrap: anywhere; }
 .pos-tag { color: var(--accent); flex: none; font-size: 13px; font-weight: 650; }
-.meaning-en { margin-top: 5px; color: var(--muted); font-size: 16px; overflow-wrap: anywhere; }
+.meaning-original { margin-top: 5px; color: var(--muted); font-size: 16px; overflow-wrap: anywhere; }
 .english-list { padding-left: 19px; color: var(--muted); font-size: 16px; overflow-wrap: anywhere; }
 .english-list li + li { margin-top: 4px; }
 .example { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
-.example-en { font-size: 17px; font-weight: 520; }
+.example-original { font-size: 17px; font-weight: 520; }
 .example-zh { margin-top: 4px; color: var(--muted); font-size: 15px; }
 .example .icon-button { width: 31px; height: 31px; font-size: 15px; }
 .ai-note { margin-top: 16px; color: var(--quiet); font-size: 12px; }

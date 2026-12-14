@@ -43,23 +43,33 @@ test('Vercel function routes serve the dictionary with pre-parsed JSON bodies', 
   const candidates = await fetch(`${origin}/api/[action]?action=suggestions&q=app`);
   assert.equal(candidates.status, 200);
   assert.ok((await candidates.json()).entries.some(entry => entry.word === 'apple'));
+
+  const japanese = await fetch(`${origin}/api/[action]?action=suggestions&q=neko&lang=ja`);
+  assert.equal(japanese.status, 200);
+  assert.equal((await japanese.json()).entries[0].word, '猫');
 });
 
 test('separate Vercel lookup instances share positive and negative results through the cache', async () => {
   const values = new Map();
-  const store = {
+  const cacheStore = values => ({
     get: async key => values.get(key)?.value ?? null,
     set: async (key, value, options) => values.set(key, { value, ttl: options.ttl })
-  };
+  });
+  const english = cacheStore(values);
+  const japanese = cacheStore(new Map());
   const query = 'unknown expression xqwy';
   const noResult = 'nothing matches expression xz';
   const entry = { word: 'a different English term', origin: 'ai' };
+  const japaneseEntry = { word: '未知文誌', language: 'ja', origin: 'ai' };
   let calls = 0;
   const producer = createLookup({
-    cache: openVercelCache(store),
-    generate: async term => { calls += 1; return term === query ? entry : null; }
+    cache: openVercelCache(english, japanese),
+    generate: async (term, language) => {
+      calls += 1;
+      return term === query ? (language === 'ja' ? japaneseEntry : entry) : null;
+    }
   });
-  const reader = createLookup({ cache: openVercelCache(store), generate: null });
+  const reader = createLookup({ cache: openVercelCache(english, japanese), generate: null });
 
   assert.equal((await producer.lookup('apple')).source, 'local');
   assert.equal(calls, 0);
@@ -69,9 +79,13 @@ test('separate Vercel lookup instances share positive and negative results throu
   assert.deepEqual(cached.entries, [entry]);
   assert.equal((await reader.lookup(entry.word)).source, 'cache');
   assert.equal(values.get(query).ttl, 30 * 24 * 60 * 60);
+  assert.equal((await reader.lookup(query, 'ja')).status, 'not_found');
+  assert.equal((await producer.lookup(query, 'ja')).source, 'ai');
+  assert.deepEqual((await reader.lookup(query, 'ja')).entries, [japaneseEntry]);
+  assert.deepEqual((await reader.lookup(query)).entries, [entry]);
 
   assert.equal((await producer.lookup(noResult)).status, 'not_found');
   assert.equal((await reader.lookup(noResult)).source, 'cache');
   assert.equal(values.get(noResult).ttl, 12 * 60 * 60);
-  assert.equal(calls, 2);
+  assert.equal(calls, 3);
 });

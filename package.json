@@ -11,6 +11,7 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@vercel/functions": "4.0.0"
+    "@vercel/functions": "4.0.0",
+    "wanakana": "5.3.1"
   }
 }

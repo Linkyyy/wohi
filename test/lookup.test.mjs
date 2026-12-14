@@ -17,11 +17,11 @@ async function start(server) {
   };
 }
 
-async function search(url, query) {
+async function search(url, query, lang) {
   const response = await fetch(`${url}/api/lookup`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query })
+    body: JSON.stringify({ query, lang })
   });
   return { status: response.status, data: await response.json() };
 }
@@ -42,6 +42,43 @@ test('local dictionary supports words, inflections, phrases and Chinese lookup w
   }
   assert.equal((await search(app.url, 'rare moonlit garden expression zz')).data.status, 'not_found');
   assert.equal((await search(app.url, '   ')).status, 400);
+});
+
+test('Japanese lookup and suggestions support kana, romaji and Chinese independently of English', async t => {
+  let generated = 0;
+  const app = await start(createApp({
+    cachePath: ':memory:',
+    generate: async () => { generated += 1; return null; }
+  }));
+  t.after(app.close);
+
+  const info = await fetch(`${app.url}/api/info?lang=ja`);
+  assert.equal((await info.json()).entries, 38567);
+  for (const [query, word, reading] of [
+    ['食べます', '食べる', 'たべる'], ['ねこ', '猫', 'ねこ'], ['ﾈｺ', 'ネコ', 'ネコ'],
+    [' ＮＥＫＯ ', '猫', 'ねこ'], ['benkyō', '勉強', 'べんきょう'],
+    ['苹果', '林檎', 'りんご'], ['図書館', '図書館', 'としょかん']
+  ]) {
+    const { status, data } = await search(app.url, query, 'ja');
+    assert.equal(status, 200);
+    assert.equal(data.source, 'local');
+    const [entry] = data.entries;
+    assert.equal(entry.word, word);
+    assert.equal(entry.language, 'ja');
+    assert.match(entry.id, /^local:ja:/);
+    assert.ok(entry.reading.includes(reading));
+    assert.ok(entry.meanings[0].zh);
+  }
+  assert.equal((await search(app.url, '苹果')).data.entries[0].word, 'apple');
+
+  const candidates = await fetch(`${app.url}/api/suggestions?${new URLSearchParams({ q: 'たべ', lang: 'ja' })}`);
+  assert.ok((await candidates.json()).entries.some(entry => entry.word === '食べる' && entry.reading === 'たべる'));
+  const miss = await fetch(`${app.url}/api/suggestions?lang=ja&q=unknown+phrase+zxwq`);
+  assert.deepEqual(await miss.json(), { entries: [], total: 0 });
+  const unsupported = await search(app.url, '猫', 'fr');
+  assert.equal(unsupported.status, 400);
+  assert.equal(unsupported.data.code, 'invalid_language');
+  assert.equal(generated, 0);
 });
 
 test('search and favorites pages load directly, and suggestions do not generate AI entries', async t => {
@@ -86,7 +123,15 @@ test('DeepSeek runs only for misses, persists successful responses and retries u
       response.writeHead(503).end();
       return;
     }
-    const generated = {
+    const japanese = body.messages[0].content.includes('日汉词典');
+    const generated = japanese ? {
+      found: true,
+      word: '木陰語',
+      reading: 'こかげご',
+      meanings: [{ pos: '名词', zh: '测试用日语词条。', ja: '試験用の言葉。' }],
+      examples: [{ ja: '試験用の例文です。', zh: '测试用例句。' }],
+      related: ['木陰']
+    } : {
       found: true,
       word: 'dapple-light expression',
       phonetic: 'ˈdæpəl laɪt',
@@ -120,11 +165,20 @@ test('DeepSeek runs only for misses, persists successful responses and retries u
   assert.equal(JSON.parse(calls[0].body.messages[1].content).query, query);
   assert.equal((await search(app.url, `  ${query.toUpperCase()}  `)).data.source, 'cache');
 
+  const japanese = await search(app.url, query, 'ja');
+  assert.equal(japanese.data.source, 'ai');
+  assert.equal(japanese.data.entries[0].id, 'ai:ja:木陰語');
+  assert.equal(japanese.data.entries[0].reading, 'こかげご');
+  assert.equal(japanese.data.entries[0].meanings[0].ja, '試験用の言葉。');
+  assert.equal(japanese.data.entries[0].examples[0].ja, '試験用の例文です。');
+  assert.equal((await search(app.url, query, 'ja')).data.source, 'cache');
+  assert.equal((await search(app.url, query)).data.entries[0].word, first.data.entries[0].word);
+
   failNext = true;
   const secondQuery = 'another unknown expression zz';
   assert.equal((await search(app.url, secondQuery)).status, 502);
   assert.equal((await search(app.url, secondQuery)).data.source, 'ai');
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 4);
 
   await app.close();
   app = await start(createApp({ cachePath, generate: null }));
@@ -132,4 +186,6 @@ test('DeepSeek runs only for misses, persists successful responses and retries u
   assert.equal(persisted.data.source, 'cache');
   assert.deepEqual(persisted.data.entries, first.data.entries);
   assert.equal((await search(app.url, 'dapple-light expression')).data.source, 'cache');
+  assert.deepEqual((await search(app.url, query, 'ja')).data.entries, japanese.data.entries);
+  assert.equal((await search(app.url, '木陰語', 'ja')).data.source, 'cache');
 });

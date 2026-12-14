@@ -26,6 +26,29 @@ const posLabels = {
   'conj.': '连词', 'phrase': '短语', 'phr. v.': '动词短语', 'idiom': '习语'
 };
 
+export const DICTIONARIES = {
+  en: {
+    label: '英语', heading: '英汉词典', hint: '查询英语单词、短语与中文释义。',
+    input: '查询英语单词、短语或中文', placeholder: '输入要查的词语', voice: 'en-US',
+    samples: ['serendipity', 'break the ice', '苹果'],
+    source: 'https://github.com/skywind3000/ECDICT'
+  },
+  ja: {
+    label: '日语', heading: '日汉词典', hint: '支持日语汉字、假名、罗马字和中文反查。',
+    input: '查询日语汉字、假名、罗马字或中文', placeholder: '输入日语或中文', voice: 'ja-JP',
+    samples: ['木漏れ日', 'ありがとう', '猫'],
+    source: 'https://github.com/Linkyyy/woji/blob/main/data/SOURCES-Japanese.md'
+  }
+};
+
+export function dictionaryLanguage(value) {
+  return value === 'ja' ? 'ja' : 'en';
+}
+
+export function homePath(language) {
+  return `/?${new URLSearchParams({ lang: language })}`;
+}
+
 export function icon(name) {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] ?? ''}</svg>`;
 }
@@ -35,8 +58,9 @@ export function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, character => htmlEntities[character]);
 }
 
-export function resultPath(query, entryId, folderId) {
+export function resultPath(query, { entryId, folderId, language = 'en' } = {}) {
   const params = new URLSearchParams({ q: query });
+  if (language === 'ja') params.set('lang', language);
   if (entryId) params.set('entry', entryId);
   if (folderId) params.set('folder', folderId);
   return `/results?${params}`;
@@ -48,7 +72,7 @@ export function iconButton(action, label, name, attrs = '') {
 
 function sourceLabel(entry, source) {
   if (entry.origin === 'local') {
-    const name = entry.corpus === 'ecdict' ? 'ECDICT 词库' : '内置双语词条';
+    const name = { ecdict: 'ECDICT 词库', 'zh-ja-dict': 'zh-ja-dict 与 JMdict' }[entry.corpus] ?? '内置双语词条';
     return `<span class="entry-badge" title="${name}">${icon('database')}本地词库</span>`;
   }
   return `<span class="entry-badge entry-badge-ai">${icon('sparkles')}${source === 'cache' ? 'AI 缓存' : 'AI 补充'}</span>`;
@@ -58,12 +82,12 @@ export function bookmarkLabel(saved) {
   return `${icon('bookmark')}<span>${saved ? '已收藏' : '收藏'}</span>`;
 }
 
-function entryMeanings(entry) {
+function entryMeanings(entry, language) {
   return `<section class="entry-section" aria-labelledby="meaning-heading">
     <h2 id="meaning-heading">释义</h2>
     <ol class="meaning-list">${entry.meanings.map(meaning => `<li class="meaning">
       <div class="meaning-zh">${meaning.pos ? `<span class="pos-tag">${escapeHtml(meaning.pos)}</span>` : ''}<span>${escapeHtml(meaning.zh)}</span></div>
-      ${meaning.en ? `<p class="meaning-en" lang="en">${escapeHtml(meaning.en)}</p>` : ''}
+      ${meaning[language] ? `<p class="meaning-original" lang="${language}">${escapeHtml(meaning[language])}</p>` : ''}
     </li>`).join('')}</ol>
   </section>`;
 }
@@ -76,40 +100,44 @@ function entryEnglish(entry) {
   </section>`;
 }
 
-function entryExamples(entry) {
+function entryExamples(entry, language) {
   if (!entry.examples?.length) return '';
   return `<section class="entry-section" aria-labelledby="examples-heading">
     <h2 id="examples-heading">双语例句</h2>
     <ol class="example-list">${entry.examples.map(example => `<li class="example">
-      <div><p class="example-en" lang="en">${escapeHtml(example.en)}</p><p class="example-zh">${escapeHtml(example.zh)}</p></div>
-      ${iconButton('speak', '播放例句', 'speaker', `data-speech="${escapeHtml(example.en)}"`)}
+      <div><p class="example-original" lang="${language}">${escapeHtml(example[language])}</p><p class="example-zh">${escapeHtml(example.zh)}</p></div>
+      ${iconButton('speak', '播放例句', 'speaker', `data-language="${language}" data-speech="${escapeHtml(example[language])}"`)}
     </li>`).join('')}</ol>
   </section>`;
 }
 
-function entryRelated(entry) {
+function entryRelated(entry, language) {
   if (!entry.related?.length) return '';
   return `<section class="entry-section" aria-labelledby="related-heading">
     <h2 id="related-heading">关联词</h2>
-    <div class="word-chips">${entry.related.map(item => `<a class="chip" data-nav href="${escapeHtml(resultPath(item.word))}" lang="en" title="${escapeHtml(item.zh)}">${escapeHtml(item.word)}${icon('arrow-right')}</a>`).join('')}</div>
+    <div class="word-chips">${entry.related.map(item => `<a class="chip" data-nav href="${escapeHtml(resultPath(item.word, { language }))}" lang="${language}" title="${escapeHtml(item.zh)}">${escapeHtml(item.word)}${icon('arrow-right')}</a>`).join('')}</div>
   </section>`;
 }
 
 export function renderEntry(entry, source, saved) {
+  const language = dictionaryLanguage(entry.language);
   const pos = String(entry.pos ?? '').split(' / ').map(tag => posLabels[tag] ?? tag).filter(Boolean).join(' / ');
   const longWord = entry.word.split(/[\s-]+/).some(part => part.length >= 15);
+  const spoken = entry.readings?.[0] || entry.reading || entry.word;
   return `<article class="entry-card" aria-labelledby="entry-heading">
     <header class="entry-header">
       <div class="entry-top">
-        <h1 id="entry-heading" class="headword${longWord ? ' headword-long' : ''}" tabindex="-1" lang="en">${escapeHtml(entry.word)}</h1>
+        <h1 id="entry-heading" class="headword${longWord ? ' headword-long' : ''}" tabindex="-1" lang="${language}">${escapeHtml(entry.word)}</h1>
         <div class="entry-actions">
           <button class="bookmark-button" type="button" data-action="bookmark" aria-pressed="${saved}" aria-label="${saved ? '管理收藏' : '收藏词条'}">${bookmarkLabel(saved)}</button>
           ${iconButton('share', '复制词条链接', 'link')}
         </div>
       </div>
       <div class="pronunciation">
+        ${entry.reading ? `<span lang="ja">${escapeHtml(entry.reading)}</span>` : ''}
+        ${entry.romaji ? `<span class="romaji">${escapeHtml(entry.romaji)}</span>` : ''}
         ${entry.phonetic ? `<span>/${escapeHtml(entry.phonetic)}/</span>` : ''}
-        ${iconButton('speak', '播放发音', 'speaker', `data-speech="${escapeHtml(entry.word)}"`)}
+        ${iconButton('speak', '播放发音', 'speaker', `data-language="${language}" data-speech="${escapeHtml(spoken)}"`)}
       </div>
       <div class="entry-meta">
         ${pos ? `<span class="entry-badge part-of-speech">${escapeHtml(pos)}</span>` : ''}
@@ -117,10 +145,10 @@ export function renderEntry(entry, source, saved) {
       </div>
     </header>
     <div class="entry-content">
-      ${entryMeanings(entry)}
+      ${entryMeanings(entry, language)}
       ${entryEnglish(entry)}
-      ${entryExamples(entry)}
-      ${entryRelated(entry)}
+      ${entryExamples(entry, language)}
+      ${entryRelated(entry, language)}
       ${entry.origin === 'ai' ? '<p class="ai-note">AI 生成内容可能有误，建议结合上下文核对。</p>' : ''}
     </div>
   </article>`;

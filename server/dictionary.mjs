@@ -1,14 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
+import { toHiragana } from 'wanakana';
 
 const RESULT_LIMIT = 24;
 const SUGGESTION_LIMIT = 7;
 
-export function normalizeQuery(text) {
-  return text.normalize('NFKC').trim().toLowerCase()
+export function normalizeQuery(text, language = 'en') {
+  const value = text.normalize('NFKC').trim().toLowerCase()
     .replace(/[‘’]/g, "'")
     .replace(/[‐‑–—]/g, '-')
     .replace(/\s+/g, ' ');
+  return language === 'ja'
+    ? toHiragana(value, { passRomaji: true }).replace(/([a-z])\p{Mark}+/g, '$1')
+      .replace(/[āâēêīîōôūû]/g, vowel => vowel.normalize('NFD')[0])
+    : value;
 }
 
 function index(item, corpus) {
@@ -22,6 +27,7 @@ function index(item, corpus) {
     word, forms, aliases, glosses, terms,
     entry: {
       id: 'local:' + word,
+      language: 'en',
       word: item.word,
       phonetic: item.phonetic,
       pos,

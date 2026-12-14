@@ -1,5 +1,6 @@
 import { loadDictionary, normalizeQuery } from './dictionary.mjs';
 import { LookupError } from './deepseek.mjs';
+import { loadJapaneseDictionary } from './japanese-dictionary.mjs';
 
 function aiResult(entry, source) {
   const entries = entry ? [entry] : [];
@@ -14,6 +15,12 @@ function validateQuery(input) {
   return query;
 }
 
+function validateLanguage(value) {
+  if (value === null || value === undefined || value === 'en') return 'en';
+  if (value === 'ja') return value;
+  throw new LookupError(400, 'invalid_language', '请选择英语或日语词库。');
+}
+
 export function createLookup({
   cache,
   generate,
@@ -23,19 +30,28 @@ export function createLookup({
   if (!Number.isInteger(requestsPerMinute) || requestsPerMinute < 1) {
     throw new Error('DEEPSEEK_MAX_REQUESTS_PER_MINUTE must be a positive integer');
   }
-  const dictionary = loadDictionary();
+  const dictionaries = new Map();
   const pending = new Map();
   let requests = [];
 
-  async function lookup(input) {
+  function dictionary(language) {
+    if (!dictionaries.has(language)) {
+      dictionaries.set(language, language === 'ja' ? loadJapaneseDictionary() : loadDictionary());
+    }
+    return dictionaries.get(language);
+  }
+
+  async function lookup(input, selectedLanguage) {
+    const language = validateLanguage(selectedLanguage);
     const query = validateQuery(input);
-    const local = dictionary.search(query);
+    const local = dictionary(language).search(query);
     if (local.entries.length) return { ...local, source: 'local', status: 'ok' };
 
-    const key = normalizeQuery(query);
-    const cached = await cache.read(key);
+    const key = normalizeQuery(query, language);
+    const pendingKey = language + ':' + key;
+    const cached = await cache.read(key, language);
     if (cached !== undefined) return aiResult(cached, 'cache');
-    if (pending.has(key)) return pending.get(key);
+    if (pending.has(pendingKey)) return pending.get(pendingKey);
 
     if (pending.size >= 3) {
       throw new LookupError(429, 'ai_busy', '词条生成请求过多，请稍后再试。');
@@ -50,18 +66,18 @@ export function createLookup({
           throw new LookupError(429, 'ai_busy', '词条生成请求过多，请稍后再试。');
         }
         requests.push(now);
-        const entry = await generateEntry(query);
-        await cache.write(key, entry);
+        const entry = await generateEntry(query, language);
+        await cache.write(key, entry, language);
         return aiResult(entry, 'ai');
       })
-      .finally(() => pending.delete(key));
-    pending.set(key, job);
+      .finally(() => pending.delete(pendingKey));
+    pending.set(pendingKey, job);
     return job;
   }
 
   return {
-    count: dictionary.count,
-    suggest: input => dictionary.suggest(validateQuery(input)),
+    count: selectedLanguage => dictionary(validateLanguage(selectedLanguage)).count,
+    suggest: (input, selectedLanguage) => dictionary(validateLanguage(selectedLanguage)).suggest(validateQuery(input)),
     lookup
   };
 }

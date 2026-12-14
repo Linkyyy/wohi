@@ -1,6 +1,6 @@
-# woji 英汉词典
+# woji 词典
 
-用英语单词、短语、常见词形或中文关键词检索。查看音标和英汉释义，在支持英语语音的浏览器中播放发音，并将词条存入本机浏览器的生词本。精选词条和 DeepSeek 生成的词条提供双语例句。
+在首页切换英语或日语。英汉词库支持单词、短语、常见词形和中文反查。日汉词库支持日语汉字、假名、罗马字和中文反查。词条可存入本机浏览器的生词本；发音使用浏览器可用的英语或日语语音。
 
 在首页输入词语时可预览本地词库候选。可用方向键和回车选择，也可直接提交查询。结果页有独立地址，找到多个词条时可在候选框中切换。
 
@@ -43,6 +43,8 @@
 
 查询顺序是内置词库、缓存、DeepSeek。相同查询先做大小写、空格和全角字符归一化。使用 SQLite 时，成功生成的词条跨服务重启保留。同一实例中对同一查询的并发请求共用一次 API 调用。API 明确表示找不到词条时缓存 12 小时，网络或额度错误可以重试。
 
+两种语言各自检索并缓存。日语输入还会做片假名与平假名的归一化。日语结果链接带有 `lang=ja`，旧版英汉结果链接可以继续使用。
+
 ## 词库
 
 内置词库包含 30,000 条从 ECDICT 按语料词频选取的记录，以及附有双语例句的自制词条。扣除重合记录后共 30,009 条。本地释义不需要联网，音标和英文释义以来源词条的收录情况为准。[ECDICT](https://github.com/skywind3000/ECDICT) · [MIT 许可](data/LICENSE-ECDICT)
@@ -54,6 +56,20 @@ curl --fail --location \
   https://raw.githubusercontent.com/skywind3000/ECDICT/39cfb9672c0906b63569e0453c2e6abfb9ab182a/ecdict.csv \
   --output /tmp/lexicon-ecdict.csv
 python3 scripts/import-ecdict.py /tmp/lexicon-ecdict.csv
+```
+
+日汉词库共 38,567 个词条，使用 zh-ja-dict 的中文译词与 JMdict 的假名和词性。导入脚本排除了上游标记为存疑和没有译词的记录。新增的常用词示例单独保存在 [data/japanese-featured.json](data/japanese-featured.json)。[日语数据来源和许可](data/SOURCES-Japanese.md)
+
+重建日汉数据时，下载固定版本的两份来源，再运行导入脚本。脚本会核对校验和。
+
+```sh
+curl --fail --location \
+  https://raw.githubusercontent.com/inakaegg/zh-ja-dict/1c0898aa2519e333250bcdbdf90b18f3ebdfa26e/data/ja-zh/glosses.jsonl \
+  --output /tmp/woji-ja-glosses.jsonl
+curl --fail --location \
+  'https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261208010459/jmdict-eng-3.6.2+20261208010459.json.tgz' \
+  --output /tmp/woji-jmdict-eng.tgz
+python3 scripts/import-japanese.py /tmp/woji-ja-glosses.jsonl /tmp/woji-jmdict-eng.tgz
 ```
 
 界面使用 Source Serif 4 字体。[字体许可](public/assets/LICENSE-SourceSerif4.txt)

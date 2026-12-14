@@ -1,15 +1,17 @@
-import { escapeHtml, icon } from './ui.js';
+import { DICTIONARIES, escapeHtml, icon } from './ui.js';
 
 export function validatedQuery(value) {
   const query = value?.trim() ?? '';
   return query && [...query].length <= 80 && /[\p{L}\p{N}]/u.test(query) ? query : '';
 }
 
-export function searchBox(query = '') {
+export function searchBox(query = '', language = 'en') {
+  const dictionary = DICTIONARIES[language];
   return `<div class="search-field">
     <form class="search-box" role="search" action="/results">
       <span class="search-icon">${icon('search')}</span>
-      <input id="query" name="q" role="combobox" type="text" aria-label="查询英语单词、短语或中文" aria-autocomplete="list" aria-expanded="false" aria-controls="suggestion-list" maxlength="80" placeholder="输入要查的词语" value="${escapeHtml(query)}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" required>
+      ${language === 'ja' ? '<input type="hidden" name="lang" value="ja">' : ''}
+      <input id="query" name="q" role="combobox" type="text" aria-label="${dictionary.input}" aria-autocomplete="list" aria-expanded="false" aria-controls="suggestion-list" maxlength="80" placeholder="${dictionary.placeholder}" value="${escapeHtml(query)}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" required>
       <button class="clear-search icon-button" type="button" aria-label="清空搜索" ${query ? '' : 'hidden'}>${icon('close')}</button>
       <button class="primary-button search-submit" type="submit">搜索${icon('arrow-right')}</button>
     </form>
@@ -18,7 +20,7 @@ export function searchBox(query = '') {
   </div>`;
 }
 
-export function connectSearchBox(container, onLookup, onInvalid) {
+export function connectSearchBox(container, { language, onLookup, onInvalid }) {
   const input = container.querySelector('#query');
   const list = container.querySelector('#suggestion-list');
   const clear = container.querySelector('.clear-search');
@@ -51,14 +53,17 @@ export function connectSearchBox(container, onLookup, onInvalid) {
     controller = request;
     delay = setTimeout(async () => {
       try {
-        const response = await fetch(`/api/suggestions?${new URLSearchParams({ q: query })}`, { signal: request.signal });
+        const response = await fetch(`/api/suggestions?${new URLSearchParams({ q: query, lang: language })}`, { signal: request.signal });
         if (!response.ok) return;
         const data = await response.json();
         if (request.signal.aborted || input !== document.activeElement || !data.entries.length) return;
         candidates = data.entries;
         list.innerHTML = candidates.map((candidate, index) => `<li id="suggestion-${index}" role="option" data-index="${index}" aria-selected="false">
           <div class="suggestion-body">
-            <p><strong lang="en">${escapeHtml(candidate.word)}</strong>${candidate.phonetic ? `<span class="suggestion-phonetic">/${escapeHtml(candidate.phonetic)}/</span>` : ''}</p>
+            <p><strong lang="${language}">${escapeHtml(candidate.word)}</strong>
+              ${candidate.reading ? `<span class="suggestion-phonetic" lang="ja">${escapeHtml(candidate.reading)}</span>` : ''}
+              ${candidate.phonetic ? `<span class="suggestion-phonetic">/${escapeHtml(candidate.phonetic)}/</span>` : ''}
+            </p>
             <p class="suggestion-gloss">${escapeHtml(candidate.gloss)}</p>
           </div>
           ${icon('arrow-right')}
