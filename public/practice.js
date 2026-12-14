@@ -82,16 +82,14 @@ export function connectPractice(dialog, speak, toast) {
     const listen = mode === 'listen';
     const tally = questions.length - missed.length;
     let body;
+    let controls = '';
     if (!question) {
       body = `<div class="practice-finish">
         <h3>本轮完成</h3>
         <strong>${tally}<small> / ${questions.length}</small></strong>
-        <p>${listen ? '答对' : '记住'} ${tally} 个 · 待复习 ${missed.length} 个</p>
-        <div class="practice-controls">
-          ${action('restart', '再练一轮', secondary)}
-          ${missed.length ? action('retry-missed', '复习错词') : action('close', '完成')}
-        </div>
-      </div>`;
+        <p>${listen ? '答对' : '记住'} ${tally} 个 · 待复习 ${missed.length} 个</p></div>`;
+      controls = action('restart', '再练一轮', secondary)
+        + (missed.length ? action('retry-missed', '复习错词') : action('close', '完成'));
     } else {
       const { entry, choices } = question;
       const answered = selected !== null;
@@ -110,21 +108,21 @@ export function connectPractice(dialog, speak, toast) {
         body += `<div class="practice-listening"><p>先听发音，再选择单词。</p>${play}</div>
           <div class="practice-options">${options}</div>${answered ? `<div aria-live="polite">
             <p class="practice-feedback">${favoriteWordKey(choices[selected]) === favoriteWordKey(entry) ? '答对了' : '这题再记一次'}</p>
-            ${meanings(entry)}</div><div class="practice-controls">${action('next', position + 1 === questions.length ? '查看结果' : '下一题')}</div>` : ''}`;
+            ${meanings(entry)}</div>` : ''}`;
+        if (answered) controls = action('next', position + 1 === questions.length ? '查看结果' : '下一题');
       } else {
         body += `<div class="practice-card">
-          ${headword}${play}${revealed ? meanings(entry) : ''}
-          </div><div class="practice-controls">${revealed
-            ? action('again', '还不熟', secondary) + action('known', '记住了')
-            : action('reveal', '显示释义')}</div>`;
+          ${headword}${play}${revealed ? meanings(entry) : ''}</div>`;
+        controls = revealed ? action('again', '还不熟', secondary) + action('known', '记住了') : action('reveal', '显示释义');
       }
     }
     dialog.innerHTML = `<header class="dialog-header practice-header">
       <div><h2 id="practice-heading">${MODES[mode].title}</h2><p>${escapeHtml(folder)}</p></div>
       <button class="icon-button" type="button" data-practice="close" aria-label="结束练习">${icon('close')}</button>
-    </header><div class="dialog-content practice-body">${body}<p class="practice-audio-status" role="status"></p></div>`;
+    </header><div class="dialog-content practice-body">${body}<p class="practice-audio-status" role="status"></p></div>
+    ${controls ? `<div class="practice-controls practice-footer">${controls}</div>` : ''}`;
     if (focus) {
-      const selector = question ? `[data-practice="${focus}"]` : '.practice-finish button';
+      const selector = question ? `[data-practice="${focus}"]` : '.practice-footer button';
       dialog.querySelector(selector)?.focus({ preventScroll: true });
     }
   }

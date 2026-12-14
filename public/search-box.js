@@ -5,9 +5,10 @@ export function validatedQuery(value) {
   return query && [...query].length <= 80 && /[\p{L}\p{N}]/u.test(query) ? query : '';
 }
 
-export function searchBox(query = '', language = 'en') {
+export function searchBox(query = '', language = 'en', mobileTools = '') {
   const dictionary = DICTIONARIES[language];
   return `<div class="search-field">
+    ${mobileTools}
     <form class="search-box" role="search" action="/results">
       <span class="search-icon">${icon('search')}</span>
       ${language === 'ja' ? '<input type="hidden" name="lang" value="ja">' : ''}
@@ -20,7 +21,7 @@ export function searchBox(query = '', language = 'en') {
   </div>`;
 }
 
-export function connectSearchBox(container, { language, onLookup, onInvalid }) {
+export function connectSearchBox(container, { language, onLookup, onInvalid, onFocus, onExit }) {
   const input = container.querySelector('#query');
   const list = container.querySelector('#suggestion-list');
   const clear = container.querySelector('.clear-search');
@@ -96,13 +97,18 @@ export function connectSearchBox(container, { language, onLookup, onInvalid }) {
   }
 
   input.addEventListener('input', preview, options);
-  input.addEventListener('focus', preview, options);
+  input.addEventListener('focus', () => { onFocus?.(); preview(); }, options);
+  container.querySelector('[data-search-exit]')?.addEventListener('click', () => {
+    dismiss();
+    onExit?.();
+  }, options);
   input.addEventListener('compositionstart', () => { composing = true; dismiss(); }, options);
   input.addEventListener('compositionend', () => { composing = false; preview(); }, options);
   input.addEventListener('keydown', event => {
     if (composing || event.isComposing) return;
     if (event.key === 'Escape') {
       dismiss();
+      onExit?.();
       return;
     }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {

@@ -43,6 +43,7 @@ let lookupRequest;
 let disconnectSearch;
 let modal;
 let toastTimer;
+const folderPositions = new Map();
 
 function readLanguage() {
   try {
@@ -88,15 +89,16 @@ function favoriteToast(message) {
 }
 
 function updateNav() {
-  const current = page === 'favorites' ? 'favorites-nav' : 'search-nav';
-  for (const id of ['search-nav', 'favorites-nav']) {
-    if (id === current) $(id).setAttribute('aria-current', 'page');
+  const favoritesPage = page === 'favorites';
+  for (const id of ['search-nav', 'quick-search', 'favorites-nav', 'quick-favorites']) {
+    if (id.includes('favorites') === favoritesPage) $(id).setAttribute('aria-current', 'page');
     else $(id).removeAttribute('aria-current');
   }
   const count = favorites.count();
   $('saved-count').textContent = count;
   $('saved-count').hidden = count === 0;
   $('search-nav').href = homePath(language);
+  $('quick-search').href = homePath(language);
 }
 
 function folderPath(id = DEFAULT_FOLDER) {
@@ -105,8 +107,16 @@ function folderPath(id = DEFAULT_FOLDER) {
 
 function navigate(href, { replace = false, record = true } = {}) {
   const url = new URL(href, location.href);
-  const origin = page === 'home' && url.pathname === '/results' && mobileLayout.matches && !reducedMotion.matches
-    ? app.querySelector('.search-box')?.getBoundingClientRect() : null;
+  let restore = 0;
+  if (mobileLayout.matches) {
+    if (page === 'favorites' && url.pathname === '/results' && url.searchParams.get('folder') === folderId) {
+      folderPositions.set(folderId, window.scrollY);
+    }
+    const sourceFolder = new URLSearchParams(location.search).get('folder');
+    if (page === 'results' && url.pathname === '/favorites' && sourceFolder === (url.searchParams.get('folder') || DEFAULT_FOLDER)) {
+      restore = folderPositions.get(sourceFolder) ?? 0;
+    }
+  }
   if (url.pathname === '/results' && !url.searchParams.has('folder') && record) {
     remember(validatedQuery(url.searchParams.get('q')), dictionaryLanguage(url.searchParams.get('lang')));
   }
@@ -114,17 +124,28 @@ function navigate(href, { replace = false, record = true } = {}) {
     history[replace ? 'replaceState' : 'pushState'](null, '', url);
   }
   renderRoute();
-  window.scrollTo(0, 0);
+  window.scrollTo(0, restore);
   app.focus({ preventScroll: true });
-  if (origin) {
-    const form = app.querySelector('.results-dock .search-box');
-    if (!form?.animate) return;
-    const destination = form.getBoundingClientRect();
+}
+
+function openMobileSearch() {
+  if (page !== 'home' || !mobileLayout.matches || document.body.dataset.searchActive === 'true') return;
+  const form = app.querySelector('.home-search .search-box');
+  const origin = form.getBoundingClientRect();
+  document.body.dataset.searchActive = 'true';
+  const destination = form.getBoundingClientRect();
+  if (!reducedMotion.matches && form.animate && destination.width) {
     form.animate([
       { transform: `translate(${origin.left - destination.left}px, ${origin.top - destination.top}px) scale(${origin.width / destination.width}, ${origin.height / destination.height})` },
       { transform: 'none' }
-    ], { duration: 330, easing: 'cubic-bezier(.22,.75,.28,1)' });
+    ], { duration: 320, easing: 'cubic-bezier(.22,.75,.28,1)' });
   }
+}
+
+function closeMobileSearch() {
+  if (document.body.dataset.searchActive !== 'true') return;
+  document.body.removeAttribute('data-search-active');
+  app.focus({ preventScroll: true });
 }
 
 function toggleMobileNav(open, restoreFocus = false) {
@@ -133,23 +154,30 @@ function toggleMobileNav(open, restoreFocus = false) {
   if (restoreFocus) mobileNav.focus();
 }
 
-function positionResultDock() {
+function updateVisualViewport() {
   const viewport = window.visualViewport;
-  const dock = app.querySelector('.results-dock');
-  if (!dock || !viewport) return;
+  if (!viewport) return;
   const inset = viewport.scale > 1.01 ? 0 : Math.max(0, Math.round(innerHeight - viewport.height - viewport.offsetTop));
-  dock.style.setProperty('--keyboard-inset', `${inset}px`);
+  const height = viewport.scale > 1.01 ? innerHeight : Math.round(viewport.height);
+  document.documentElement.style.setProperty('--keyboard-inset', `${inset}px`);
+  document.documentElement.style.setProperty('--visual-height', `${height}px`);
+  document.documentElement.style.setProperty('--visual-top', `${viewport.scale > 1.01 ? 0 : viewport.offsetTop}px`);
+  document.body.dataset.keyboard = inset > 80 ? 'open' : 'closed';
 }
 
 mobileNav.addEventListener('click', () => toggleMobileNav(mobileNav.getAttribute('aria-expanded') !== 'true'));
-mobileLayout.addEventListener('change', () => toggleMobileNav(false));
+mobileLayout.addEventListener('change', () => {
+  toggleMobileNav(false);
+  closeMobileSearch();
+});
 for (const dialog of [accountDialog, settings]) {
   dialog.addEventListener('close', () => {
     if (mobileLayout.matches && page !== 'results' && document.activeElement === document.body) mobileNav.focus();
   });
 }
-window.visualViewport?.addEventListener('resize', positionResultDock);
-window.visualViewport?.addEventListener('scroll', positionResultDock);
+window.visualViewport?.addEventListener('resize', updateVisualViewport);
+window.visualViewport?.addEventListener('scroll', updateVisualViewport);
+updateVisualViewport();
 
 function initialRoute() {
   const url = new URL(location.href);
@@ -171,7 +199,9 @@ function bindSearch() {
   disconnectSearch = connectSearchBox(app.querySelector('.search-field'), {
     language,
     onLookup: (query, entryId) => navigate(resultPath(query, { entryId, language })),
-    onInvalid: () => toast('请输入 1–80 个字符的词语。')
+    onInvalid: () => toast('请输入 1–80 个字符的词语。'),
+    onFocus: openMobileSearch,
+    onExit: closeMobileSearch
   });
 }
 
@@ -192,7 +222,12 @@ function renderHome() {
       </nav>
       <h1 id="home-heading">${dictionary.heading}</h1>
       <p class="home-intro">${dictionary.hint}</p>
-      ${searchBox('', language)}
+      ${searchBox('', language, `
+        <button class="mobile-search-cancel" type="button" data-search-exit>${icon('arrow-left')}取消</button>
+        <section class="mobile-search-starters" aria-label="${history.length ? '最近查询' : '试试这些词'}">
+          <h2>${history.length ? '最近查询' : '试试这些词'}</h2>
+          <div class="word-chips">${(history.length ? history : dictionary.samples).map(termLink).join('')}</div>
+        </section>`)}
       <div class="home-samples"><span>试试</span><div class="word-chips">${dictionary.samples.map(termLink).join('')}</div></div>
     </div>
     ${history.length ? `<section class="recent-searches" aria-labelledby="recent-heading">
@@ -265,13 +300,12 @@ async function renderResults(url) {
     <div class="results-dock">
       <div class="results-search">
         ${searchBox(query, language)}
-        <div id="mobile-bookmark" class="mobile-bookmark" hidden></div>
       </div>
       <div id="result-toolbar" class="result-toolbar" hidden></div>
     </div>
     <div id="entry-region" aria-busy="true"></div>
+    <div id="mobile-bookmark" class="mobile-bookmark" hidden></div>
   </section>`;
-  positionResultDock();
   bindSearch();
 
   const snapshot = fromFolder && selected ? favorites.entry(selected) : null;
@@ -326,6 +360,11 @@ function renderFavorites(url = new URL(location.href)) {
       </div>
     </header>
     <div class="library-layout">
+      <label class="folder-switcher">${icon('folder')}<span>收藏夹</span>
+        <select id="mobile-folder-select" aria-label="切换收藏夹">
+          ${favorites.folders().map(item => `<option value="${escapeHtml(item.id)}" ${item.id === folderId ? 'selected' : ''}>${escapeHtml(item.name)} · ${item.entryIds.length}</option>`).join('')}
+        </select>
+      </label>
       <nav class="folder-panel" aria-label="收藏夹">
         <h2>收藏夹</h2>
         ${favorites.folders().map(item => `<a class="folder-link" href="${escapeHtml(folderPath(item.id))}" data-nav ${item.id === folderId ? 'aria-current="page"' : ''}>
@@ -363,6 +402,7 @@ function renderFavorites(url = new URL(location.href)) {
 }
 
 function renderRoute() {
+  document.body.removeAttribute('data-search-active');
   toggleMobileNav(false);
   lookupRequest?.abort();
   disconnectSearch?.();
@@ -603,6 +643,11 @@ async function shareEntry() {
 }
 
 app.addEventListener('change', event => {
+  if (event.target.id === 'mobile-folder-select') {
+    navigate(folderPath(event.target.value));
+    $('mobile-folder-select').focus({ preventScroll: true });
+    return;
+  }
   if (event.target.id !== 'result-candidates' || !result) return;
   result.selected = event.target.value;
   const url = new URL(location.href);
@@ -666,12 +711,19 @@ document.addEventListener('click', async event => {
       $('query')?.focus();
       toast('已清除查询记录');
       break;
-    case 'focus-search': $('query')?.focus(); break;
+    case 'focus-search':
+      if (page === 'results' && mobileLayout.matches) navigate(homePath(language));
+      $('query')?.focus();
+      break;
     case 'retry': renderRoute(); break;
   }
 });
 
 document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && document.body.dataset.searchActive === 'true' && event.target.id !== 'query') {
+    closeMobileSearch();
+    return;
+  }
   if (event.key === 'Escape' && mobileNav.getAttribute('aria-expanded') === 'true') {
     toggleMobileNav(false, true);
     return;
@@ -682,7 +734,7 @@ document.addEventListener('keydown', event => {
   const slash = event.key === '/' && !event.target.closest('input, textarea, select, [contenteditable]');
   if (!shortcut && !slash) return;
   event.preventDefault();
-  if (page === 'favorites') navigate('/');
+  if (page === 'favorites' || page === 'results' && mobileLayout.matches) navigate(homePath(language));
   $('query')?.focus();
   $('query')?.select();
 });
