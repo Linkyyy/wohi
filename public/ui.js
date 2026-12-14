@@ -1,4 +1,5 @@
 const icons = {
+  more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.2 4.2"/>',
   'arrow-right': '<path d="M4 12h15m-6-6 6 6-6 6"/>',
   'arrow-left': '<path d="M20 12H5m6 6-6-6 6-6"/>',

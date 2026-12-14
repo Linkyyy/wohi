@@ -342,7 +342,7 @@ function renderFavorites(url = new URL(location.href)) {
           </select>
         </label>
         <details class="collection-actions">
-          <summary class="button secondary-button">管理${icon('down')}</summary>
+          <summary class="button secondary-button" aria-label="收藏管理" title="收藏管理"><span class="collection-trigger-label">管理</span>${icon('down')}${icon('more')}</summary>
           <div class="collection-menu">
             <button type="button" data-action="new-folder">${icon('plus')}新建收藏夹</button>
             <button type="button" data-action="rename-folder">${icon('edit')}重命名收藏夹</button>

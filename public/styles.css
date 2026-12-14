@@ -503,7 +503,8 @@ body[data-page="home"] .main {
 .collection-actions { flex: none; position: relative; }
 .collection-actions summary { list-style: none; cursor: pointer; min-height: 38px; }
 .collection-actions summary::-webkit-details-marker { display: none; }
-.collection-actions[open] summary svg { rotate: 180deg; }
+.collection-actions summary svg:last-child { display: none; }
+.collection-actions[open] summary svg:first-of-type { rotate: 180deg; }
 .collection-menu {
   position: absolute; top: calc(100% + 7px); right: 0; z-index: 6; width: 172px;
   padding: 5px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
@@ -773,8 +774,9 @@ body[data-page="home"] .main {
   .search-submit { min-height: 44px; gap: 4px; padding-inline: 10px; }
   .clear-search { width: 36px; height: 44px; }
   body:has(.dialog[open]), body[data-search-active="true"] { overflow: hidden; }
-  body[data-page="home"] > .footer, body[data-page="favorites"] > .footer { padding-bottom: var(--phone-tabs-height); }
-  body[data-page="favorites"] > .footer { padding-bottom: calc(var(--phone-tabs-height) + 60px); }
+  body > .footer { display: none; }
+  body[data-page="home"] > .main { padding-bottom: var(--phone-tabs-height); }
+  body[data-page="favorites"] > .main { padding-bottom: calc(var(--phone-tabs-height) + 60px); }
   body[data-search-active="true"] :is(.masthead, .footer, .home-search > :not(.search-field), .recent-searches) { visibility: hidden; }
   body[data-search-active="true"] .home-search > .search-field {
     position: fixed; z-index: 12; inset: var(--visual-top, 0px) 0 auto; height: var(--visual-height, 100dvh);
@@ -826,6 +828,10 @@ body[data-page="home"] .main {
     border-top: 1px solid var(--line); background: var(--surface);
   }
   .library-toolbar .folder-switcher { flex: 1; }
+  .library-toolbar .folder-switcher > span, .collection-trigger-label, .collection-actions summary svg:first-of-type { display: none; }
+  .collection-actions summary { width: 44px; padding: 0; }
+  .collection-actions summary svg:last-child { display: block; font-size: 21px; }
+  .collection-actions[open] summary { background: var(--tint); }
   .library-toolbar select { flex: 1; width: auto; font-size: 16px; }
   .library-toolbar select, .collection-actions summary, .collection-menu button { min-height: 44px; }
   .collection-menu { top: auto; bottom: calc(100% + 7px); max-height: 48dvh; overflow: auto; }
