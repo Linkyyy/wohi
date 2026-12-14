@@ -1,5 +1,7 @@
 import { connectAccount } from './account.js';
 import { createFavorites, DEFAULT_FOLDER, FAVORITES_KEY } from './favorites.js';
+import { connectFavoritesTransfer } from './favorites-transfer.js';
+import { connectPractice, practiceMenu } from './practice.js';
 import { connectSearchBox, searchBox, validatedQuery } from './search-box.js';
 import {
   bookmarkLabel, dictionaryLanguage, DICTIONARIES, escapeHtml, homePath, icon, iconButton, renderEntry, resultPath
@@ -12,6 +14,8 @@ const app = $('app');
 const settings = $('settings-dialog');
 const libraryDialog = $('library-dialog');
 const accountDialog = $('account-dialog');
+const practiceDialog = $('practice-dialog');
+const transferDialog = $('transfer-dialog');
 const themes = globalThis.wojiTheme;
 
 let storage;
@@ -266,7 +270,11 @@ function renderFavorites(url = new URL(location.href)) {
   app.innerHTML = `<section class="favorites-page frame" aria-labelledby="favorites-heading">
     <header class="library-heading">
       <div><h1 id="favorites-heading">生词本</h1><p>${favorites.count()} 个词条 · ${favorites.folders().length} 个收藏夹</p></div>
-      <button class="primary-button" type="button" data-action="new-folder">${icon('plus')}新建收藏夹</button>
+      <div class="library-actions">
+        <button class="button secondary-button" type="button" data-action="import-favorites">${icon('upload')}导入</button>
+        <button class="button secondary-button" type="button" data-action="export-favorites" ${favorites.count() ? '' : 'disabled'}>${icon('download')}导出</button>
+        <button class="primary-button" type="button" data-action="new-folder">${icon('plus')}新建收藏夹</button>
+      </div>
     </header>
     <div class="library-layout">
       <nav class="folder-panel" aria-label="收藏夹">
@@ -283,6 +291,7 @@ function renderFavorites(url = new URL(location.href)) {
             ${folderId === DEFAULT_FOLDER ? '' : iconButton('delete-folder', '删除收藏夹', 'trash')}
           </div>
         </div>
+        ${practiceMenu(entries)}
         ${entries.length ? `<ul class="saved-list">${entries.map(entry => `<li class="saved-row">
           <a data-nav href="${escapeHtml(resultPath(entry.lookupQuery || entry.word, {
             entryId: entry.id, folderId, language: dictionaryLanguage(entry.language)
@@ -311,6 +320,8 @@ function renderRoute() {
   if (libraryDialog.open) libraryDialog.close();
   if (settings.open) settings.close();
   if (accountDialog.open) accountDialog.close();
+  if (practiceDialog.open) practiceDialog.close();
+  if (transferDialog.open) transferDialog.close();
   result = null;
   $('announcement').textContent = '';
   const url = initialRoute();
@@ -502,9 +513,9 @@ libraryDialog.addEventListener('submit', async event => {
   }
 });
 
-function speak(text, selectedLanguage) {
+function speak(text, selectedLanguage, onError = toast) {
   if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
-    toast('当前浏览器不支持语音播放。');
+    onError('当前浏览器不支持语音播放。');
     return;
   }
   const utterance = new SpeechSynthesisUtterance(text);
@@ -514,14 +525,14 @@ function speak(text, selectedLanguage) {
   const voice = voices.find(item => item.lang === preferredVoice)
     ?? voices.find(item => item.lang.toLowerCase().split('-')[0] === locale);
   if (voices.length && !voice) {
-    toast(`未找到${label}语音，请在系统设置中启用。`);
+    onError(`未找到${label}语音，请在系统设置中启用。`);
     return;
   }
   if (voice) utterance.voice = voice;
   utterance.lang = voice?.lang ?? preferredVoice;
   utterance.rate = 0.9;
   utterance.onerror = event => {
-    if (!['canceled', 'interrupted'].includes(event.error)) toast(`发音暂时不可用，请检查浏览器的${label}语音设置。`);
+    if (!['canceled', 'interrupted'].includes(event.error)) onError(`发音暂时不可用，请检查浏览器的${label}语音设置。`);
   };
   speechSynthesis.cancel();
   speechSynthesis.speak(utterance);
@@ -565,6 +576,11 @@ document.addEventListener('click', async event => {
     case 'share': shareEntry(); break;
     case 'speak': speak(button.dataset.speech, button.dataset.language); break;
     case 'new-folder': showLibraryDialog({ kind: 'create' }); break;
+    case 'practice':
+      startPractice(button.dataset.mode, favorites.entries(folderId), favorites.snapshot().entries, favorites.folder(folderId).name);
+      break;
+    case 'import-favorites': openFavoritesTransfer('import', favorites.folder(folderId)); break;
+    case 'export-favorites': openFavoritesTransfer('export', favorites.folder(folderId)); break;
     case 'rename-folder': showLibraryDialog({ kind: 'rename', id: folderId }); break;
     case 'delete-folder': showLibraryDialog({ kind: 'delete', id: folderId }); break;
     case 'close-dialog': libraryDialog.close(); break;
@@ -601,7 +617,8 @@ document.addEventListener('click', async event => {
 });
 
 document.addEventListener('keydown', event => {
-  if (event.isComposing || settings.open || libraryDialog.open || accountDialog.open) return;
+  if (event.isComposing || settings.open || libraryDialog.open || accountDialog.open
+    || practiceDialog.open || transferDialog.open) return;
   const shortcut = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k';
   const slash = event.key === '/' && !event.target.closest('input, textarea, select, [contenteditable]');
   if (!shortcut && !slash) return;
@@ -659,3 +676,15 @@ const changeFavorites = connectAccount(guestFavorites, library => {
   if (page === 'favorites' && !libraryDialog.open) renderFavorites();
   else if (page === 'results') updateBookmark();
 }, toast);
+
+const startPractice = connectPractice(practiceDialog, speak, toast);
+const openFavoritesTransfer = connectFavoritesTransfer(transferDialog, $('favorites-print'), {
+  getFavorites: () => favorites,
+  getLanguage: () => preferredLanguage,
+  merge: (guest, targetId) => changeFavorites('merge', { guest, folderId: targetId }, guest, targetId),
+  onSuccess({ imported, added }) {
+    updateNav();
+    if (page === 'favorites') renderFavorites();
+    favoriteToast(`已合并 ${imported} 个词条，新增 ${added} 个`);
+  }
+});

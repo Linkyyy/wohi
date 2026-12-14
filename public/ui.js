@@ -8,6 +8,11 @@ const icons = {
   settings: '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5" fill="var(--surface)"/><circle cx="15" cy="17" r="2.5" fill="var(--surface)"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
   user: '<circle cx="12" cy="8" r="3.3"/><path d="M5 20v-1.6a4.6 4.6 0 0 1 4.6-4.6h4.8a4.6 4.6 0 0 1 4.6 4.6V20"/>',
+  cards: '<rect x="7" y="6" width="13" height="15" rx="2"/><path d="M4 17V5a2 2 0 0 1 2-2h11M10.5 12h6m-6 3h4"/>',
+  shuffle: '<path d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2c6 0 8-12 14-12h2m-3-3 3 3-3 3"/>',
+  headphones: '<path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h2a2 2 0 0 1 2 2v3H6a2 2 0 0 1-2-2zm16 0h-2a2 2 0 0 0-2 2v3h2a2 2 0 0 0 2-2z"/>',
+  upload: '<path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
+  download: '<path d="M12 4v12m-4-4 4 4 4-4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
   database: '<ellipse cx="12" cy="5" rx="7" ry="3"/><path d="M5 5v7c0 1.7 3.1 3 7 3s7-1.3 7-3V5M5 12v7c0 1.7 3.1 3 7 3s7-1.3 7-3v-7"/>',
   history: '<path d="M4 11a8 8 0 1 1 2 6m-2-6V5m0 6h6m2-4v5l3 2"/>',
   book: '<path d="M5 4h12a2 2 0 0 1 2 2v14H7a3 3 0 0 1-3-3V5a1 1 0 0 1 1-1Zm-1 13a3 3 0 0 1 3-3h12M8 8h7"/>',
@@ -73,7 +78,7 @@ export function iconButton(action, label, name, attrs = '') {
 
 function sourceLabel(entry, source) {
   if (entry.origin === 'local') {
-    const name = { ecdict: 'ECDICT 词库', 'zh-ja-dict': 'zh-ja-dict 与 JMdict', imported: '管理员导入' }[entry.corpus] ?? '内置双语词条';
+    const name = { ecdict: 'ECDICT 词库', 'zh-ja-dict': 'zh-ja-dict 与 JMdict', imported: '管理员导入', 'favorites-import': '收藏文件导入' }[entry.corpus] ?? '内置双语词条';
     return `<span class="entry-badge" title="${name}">${icon('database')}本地词库</span>`;
   }
   return `<span class="entry-badge entry-badge-ai">${icon('sparkles')}${source === 'cache' ? 'AI 缓存' : 'AI 补充'}</span>`;

@@ -27,20 +27,13 @@ function validateEntry(entry) {
   return entry;
 }
 
-function mergeLibrary(library, guest) {
+function validateImport(guest) {
   if (!Array.isArray(guest?.entries) || !Array.isArray(guest.folders) || guest.folders.length > 200) throw invalid();
-  const entries = new Map(guest.entries.map(entry => [validateEntry(entry).id, entry]));
+  for (const entry of guest.entries) validateEntry(entry);
   for (const folder of guest.folders) {
     if (!isText(folder?.name, 64) || !isText(folder.id, 80) || !hasStrings(folder.entryIds, 4000, 180)) throw invalid();
-    const match = library.folder(folder.id)
-      ?? library.folders().find(item => item.name.toLowerCase() === folder.name.toLowerCase());
-    const id = match?.id ?? library.createFolder(folder.name);
-    for (const entryId of folder.entryIds) {
-      const entry = entries.get(entryId);
-      if (!entry) throw invalid();
-      library.save(library.entry(entryId) ?? entry, [...library.memberships(entryId), id], entry.lookupQuery);
-    }
   }
+  return guest;
 }
 
 function updateLibrary(current, body) {
@@ -57,7 +50,10 @@ function updateLibrary(current, body) {
         if (!hasStrings(folders, 200, 80) || (query && !isText(query, 180))) throw invalid();
         library.save(validateEntry(entry), folders, query);
         break;
-      case 'merge': mergeLibrary(library, guest); break;
+      case 'merge':
+        if (folderId && !isText(folderId, 80)) throw invalid();
+        value = library.merge(validateImport(guest), folderId);
+        break;
       default: throw invalid();
     }
   } catch (error) {

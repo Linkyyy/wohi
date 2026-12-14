@@ -10,6 +10,16 @@ function isEntry(entry) {
   return typeof entry?.id === 'string' && typeof entry.word === 'string' && Array.isArray(entry.meanings);
 }
 
+export function favoriteWordKey(entry) {
+  const word = entry.word.normalize('NFKC').trim().toLowerCase()
+    .replace(/[‘’]/g, "'").replace(/[‐‑–—]/g, '-').replace(/\s+/g, ' ');
+  return (entry.language === 'ja' ? 'ja:' : 'en:') + word;
+}
+
+function newFolderId() {
+  return 'f-' + Array.from(crypto.getRandomValues(new Uint32Array(3)), part => part.toString(36)).join('-');
+}
+
 function readJson(storage, key) {
   try {
     return JSON.parse(storage?.getItem(key) ?? 'null');
@@ -102,8 +112,61 @@ export function createFavorites(storage, onStorageError = () => {}, initial) {
     return library.folders.filter(item => item.entryIds.includes(id)).map(item => item.id);
   }
 
+  function merge(snapshot, targetId) {
+    refresh();
+    const folders = library.folders.map(item => ({ ...item, entryIds: [...item.entryIds] }));
+    const entries = new Map(library.entries);
+    const byWord = new Map([...entries.values()].map(entry => [favoriteWordKey(entry), entry.id]));
+    const mapped = new Map();
+    const target = targetId ? folders.find(item => item.id === targetId) : null;
+    if (targetId && !target) throw new Error('目标收藏夹已更新，请重新选择。');
+    for (const entry of snapshot.entries) {
+      const key = favoriteWordKey(entry);
+      let id = byWord.get(key);
+      if (!id) {
+        id = entries.has(entry.id) ? 'import:' + newFolderId() : entry.id;
+        entries.set(id, { ...entry, id });
+        byWord.set(key, id);
+      }
+      mapped.set(entry.id, id);
+    }
+    const added = entries.size - library.entries.size;
+
+    function place(folder, ids) {
+      folder.entryIds = [...new Set([...ids, ...folder.entryIds])];
+    }
+
+    if (target) {
+      place(target, mapped.values());
+    } else {
+      const assigned = new Set();
+      for (const source of snapshot.folders) {
+        const name = source.name.normalize('NFKC').trim().replace(/\s+/g, ' ');
+        if (!name || [...name].length > 32) throw new Error('文件中的收藏夹名称须为 1–32 个字符。');
+        let destination = folders.find(item => item.id === source.id)
+          ?? folders.find(item => item.name.toLowerCase() === name.toLowerCase());
+        if (!destination) {
+          destination = { id: newFolderId(), name, entryIds: [] };
+          folders.push(destination);
+        }
+        const ids = source.entryIds.map(id => {
+          if (!mapped.has(id)) throw new Error('文件的收藏夹包含不存在的词条。');
+          assigned.add(id);
+          return mapped.get(id);
+        });
+        place(destination, ids);
+      }
+      const unassigned = [...mapped].filter(([id]) => !assigned.has(id)).map(([, id]) => id);
+      place(folders.find(item => item.id === DEFAULT_FOLDER), unassigned);
+    }
+    library = { folders, entries };
+    store();
+    return { added, imported: new Set(mapped.values()).size };
+  }
+
   return {
     refresh,
+    merge,
     snapshot: () => ({ folders: library.folders, entries: [...library.entries.values()] }),
     folders: () => library.folders,
     folder,
@@ -114,7 +177,7 @@ export function createFavorites(storage, onStorageError = () => {}, initial) {
     createFolder(raw) {
       refresh();
       const name = validateName(raw);
-      const id = 'f-' + Array.from(crypto.getRandomValues(new Uint32Array(3)), part => part.toString(36)).join('-');
+      const id = newFolderId();
       library.folders.push({ id, name, entryIds: [] });
       store();
       return id;
