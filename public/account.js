@@ -9,6 +9,7 @@ async function api(path, method = 'GET', body) {
   if (!response.ok) {
     const error = new Error(data.message || '同步失败，请重试。');
     error.status = response.status;
+    error.code = data.code;
     throw error;
   }
   return data;
@@ -84,7 +85,7 @@ export function connectAccount(guest, onLibrary, onMessage) {
 
   async function send(operation, fields) {
     try {
-      const data = await api('/api/user-favorites', 'POST', { operation, ...fields });
+      const data = await api('/api/user-favorites', 'POST', { operation, ...fields, username });
       if (data.username !== username) throw new Error('账号已切换，请刷新后重试。');
       apply(data);
       return data.value;
@@ -93,6 +94,7 @@ export function connectAccount(guest, onLibrary, onMessage) {
         signedOut();
         render('登录已过期，请重新登录。');
       }
+      if (error.code === 'account_changed') await refresh();
       throw error;
     }
   }

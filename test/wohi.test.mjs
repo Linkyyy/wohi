@@ -55,11 +55,11 @@ test('D1 account sessions isolate users and synchronize concurrent folder edits 
   assert.notEqual(firstCookie, secondCookie);
 
   const folder = async (origin, session, name) =>
-    post(origin, '/api/user-favorites', { operation: 'createFolder', name }, session).then(response => response.json());
+    post(origin, '/api/user-favorites', { username: 'reader', operation: 'createFolder', name }, session).then(response => response.json());
   const [a, b] = await Promise.all([folder(first, firstCookie, '日语'), folder(second, secondCookie, '英语')]);
   assert.ok(a.value && b.value);
   await post(first, '/api/user-favorites', {
-    operation: 'save', folders: [a.value], query: 'neko',
+    username: 'reader', operation: 'save', folders: [a.value], query: 'neko',
     entry: { id: 'local:ja:猫', language: 'ja', word: '猫', reading: 'ねこ', meanings: [{ zh: '猫' }] }
   }, firstCookie).then(response => assert.equal(response.status, 200));
   const synced = await fetch(second + '/api/user-favorites', { headers: { Cookie: secondCookie } }).then(response => response.json());
@@ -67,6 +67,10 @@ test('D1 account sessions isolate users and synchronize concurrent folder edits 
   assert.equal(synced.library.entries[0].lookupQuery, 'neko');
 
   const other = await post(first, '/api/session', { mode: 'register', username: 'other-user', password });
+  const stale = await post(first, '/api/user-favorites', {
+    username: 'reader', operation: 'createFolder', name: '旧账号里的文件夹'
+  }, cookie(other));
+  assert.equal(stale.status, 409);
   const isolated = await fetch(first + '/api/user-favorites', { headers: { Cookie: cookie(other) } }).then(response => response.json());
   assert.deepEqual(isolated.library.entries, []);
   assert.equal((await post(first, '/api/session', { mode: 'login', username: 'reader', password: 'incorrect-password' })).status, 401);

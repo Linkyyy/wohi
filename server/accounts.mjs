@@ -158,6 +158,9 @@ export function createAccounts(db, { secure = Boolean(process.env.VERCEL) } = {}
     if (!active) throw new LookupError(401, 'not_signed_in', '请先登录账号。');
     if (route === '/api/user-favorites' && ['GET', 'POST'].includes(request.method)) {
       const body = request.method === 'POST' ? await readJson(request, LIBRARY_LIMIT) : null;
+      if (request.method === 'POST' && body?.username !== active.username) {
+        throw new LookupError(409, 'account_changed', '登录账号已切换，请确认账号后重试。');
+      }
       for (let attempt = 0; attempt < 5; attempt += 1) {
         const [row] = await db('SELECT library, version FROM wohi_users WHERE username = ?', [active.username]);
         const current = JSON.parse(row.library);
