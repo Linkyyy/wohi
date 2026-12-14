@@ -16,8 +16,6 @@ const libraryDialog = $('library-dialog');
 const accountDialog = $('account-dialog');
 const practiceDialog = $('practice-dialog');
 const transferDialog = $('transfer-dialog');
-const mobileNav = $('mobile-nav-toggle');
-const siteNav = $('site-navigation');
 const mobileLayout = matchMedia('(max-width: 640px)');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const themes = globalThis.wojiTheme;
@@ -44,7 +42,6 @@ let disconnectSearch;
 let modal;
 let toastTimer;
 const folderPositions = new Map();
-const menuDialogs = new Set();
 
 function readLanguage() {
   try {
@@ -90,16 +87,15 @@ function favoriteToast(message) {
 }
 
 function updateNav() {
-  const favoritesPage = page === 'favorites';
-  for (const id of ['search-nav', 'quick-search', 'favorites-nav', 'quick-favorites']) {
-    if (id.includes('favorites') === favoritesPage) $(id).setAttribute('aria-current', 'page');
+  const current = page === 'favorites' ? 'favorites-nav' : 'search-nav';
+  for (const id of ['search-nav', 'favorites-nav']) {
+    if (id === current) $(id).setAttribute('aria-current', 'page');
     else $(id).removeAttribute('aria-current');
   }
   const count = favorites.count();
   $('saved-count').textContent = count;
   $('saved-count').hidden = count === 0;
   $('search-nav').href = homePath(language);
-  $('quick-search').href = homePath(language);
 }
 
 function folderPath(id = DEFAULT_FOLDER) {
@@ -149,12 +145,6 @@ function closeMobileSearch() {
   app.focus({ preventScroll: true });
 }
 
-function toggleMobileNav(open, restoreFocus = false) {
-  mobileNav.setAttribute('aria-expanded', String(open));
-  mobileNav.setAttribute('aria-label', open ? '关闭导航菜单' : '打开导航菜单');
-  if (restoreFocus) mobileNav.focus();
-}
-
 function updateVisualViewport() {
   const viewport = window.visualViewport;
   if (!viewport) return;
@@ -166,21 +156,7 @@ function updateVisualViewport() {
   document.body.dataset.keyboard = inset > 80 ? 'open' : 'closed';
 }
 
-mobileNav.addEventListener('click', () => toggleMobileNav(mobileNav.getAttribute('aria-expanded') !== 'true'));
-mobileLayout.addEventListener('change', () => {
-  toggleMobileNav(false);
-  closeMobileSearch();
-});
-for (const dialog of [accountDialog, settings]) {
-  dialog.addEventListener('close', () => {
-    if (!menuDialogs.delete(dialog)) return;
-    requestAnimationFrame(() => {
-      if (mobileLayout.matches && page !== 'results' && !document.querySelector('dialog[open]')) {
-        mobileNav.focus({ preventScroll: true });
-      }
-    });
-  });
-}
+mobileLayout.addEventListener('change', closeMobileSearch);
 window.visualViewport?.addEventListener('resize', updateVisualViewport);
 window.visualViewport?.addEventListener('scroll', updateVisualViewport);
 updateVisualViewport();
@@ -226,7 +202,7 @@ function renderHome() {
           `<a href="${homePath(code)}" data-nav ${code === language ? 'aria-current="page"' : ''}>${entry.label}</a>`
         ).join('')}
       </nav>
-      <h1 id="home-heading">${dictionary.heading}</h1>
+      <h1 id="home-heading"><span class="home-wordmark" lang="en" aria-hidden="true">Wohi</span>${dictionary.heading}</h1>
       <p class="home-intro">${dictionary.hint}</p>
       ${searchBox('', language, `
         <button class="mobile-search-cancel" type="button" data-search-exit>${icon('arrow-left')}取消</button>
@@ -359,31 +335,28 @@ function renderFavorites(url = new URL(location.href)) {
   app.innerHTML = `<section class="favorites-page frame" aria-labelledby="favorites-heading">
     <header class="library-heading">
       <div><h1 id="favorites-heading">生词本</h1><p>${favorites.count()} 个词条 · ${favorites.folders().length} 个收藏夹</p></div>
-      <div class="library-actions">
-        <button class="button secondary-button" type="button" data-action="import-favorites">${icon('upload')}导入</button>
-        <button class="button secondary-button" type="button" data-action="export-favorites" ${favorites.count() ? '' : 'disabled'}>${icon('download')}导出</button>
-        <button class="primary-button" type="button" data-action="new-folder">${icon('plus')}新建收藏夹</button>
+      <div class="library-toolbar">
+        <label class="folder-switcher">${icon('folder')}<span>收藏夹</span>
+          <select id="folder-select" aria-label="切换收藏夹">
+            ${favorites.folders().map(item => `<option value="${escapeHtml(item.id)}" ${item.id === folderId ? 'selected' : ''}>${escapeHtml(item.name)} · ${item.entryIds.length}</option>`).join('')}
+          </select>
+        </label>
+        <details class="collection-actions">
+          <summary class="button secondary-button">管理${icon('down')}</summary>
+          <div class="collection-menu">
+            <button type="button" data-action="new-folder">${icon('plus')}新建收藏夹</button>
+            <button type="button" data-action="rename-folder">${icon('edit')}重命名收藏夹</button>
+            <button type="button" data-action="import-favorites">${icon('upload')}导入收藏</button>
+            <button type="button" data-action="export-favorites" ${favorites.count() ? '' : 'disabled'}>${icon('download')}导出收藏</button>
+            ${folderId === DEFAULT_FOLDER ? '' : `<button class="collection-danger" type="button" data-action="delete-folder">${icon('trash')}删除收藏夹</button>`}
+          </div>
+        </details>
       </div>
     </header>
     <div class="library-layout">
-      <label class="folder-switcher">${icon('folder')}<span>收藏夹</span>
-        <select id="mobile-folder-select" aria-label="切换收藏夹">
-          ${favorites.folders().map(item => `<option value="${escapeHtml(item.id)}" ${item.id === folderId ? 'selected' : ''}>${escapeHtml(item.name)} · ${item.entryIds.length}</option>`).join('')}
-        </select>
-      </label>
-      <nav class="folder-panel" aria-label="收藏夹">
-        <h2>收藏夹</h2>
-        ${favorites.folders().map(item => `<a class="folder-link" href="${escapeHtml(folderPath(item.id))}" data-nav ${item.id === folderId ? 'aria-current="page"' : ''}>
-          ${icon('folder')}<span class="folder-label">${escapeHtml(item.name)}</span><span class="folder-count">${item.entryIds.length}</span>
-        </a>`).join('')}
-      </nav>
       <section class="saved-panel" aria-labelledby="folder-heading">
         <div class="saved-panel-header">
           <h2 id="folder-heading" tabindex="-1">${escapeHtml(folder.name)}</h2>
-          <div class="folder-actions">
-            ${iconButton('rename-folder', '重命名收藏夹', 'edit')}
-            ${folderId === DEFAULT_FOLDER ? '' : iconButton('delete-folder', '删除收藏夹', 'trash')}
-          </div>
         </div>
         ${practiceMenu(entries)}
         ${entries.length ? `<ul class="saved-list">${entries.map(entry => `<li class="saved-row">
@@ -409,7 +382,6 @@ function renderFavorites(url = new URL(location.href)) {
 
 function renderRoute() {
   document.body.removeAttribute('data-search-active');
-  toggleMobileNav(false);
   lookupRequest?.abort();
   disconnectSearch?.();
   disconnectSearch = null;
@@ -649,9 +621,9 @@ async function shareEntry() {
 }
 
 app.addEventListener('change', event => {
-  if (event.target.id === 'mobile-folder-select') {
+  if (event.target.id === 'folder-select') {
     navigate(folderPath(event.target.value));
-    $('mobile-folder-select').focus({ preventScroll: true });
+    $('folder-select').focus({ preventScroll: true });
     return;
   }
   if (event.target.id !== 'result-candidates' || !result) return;
@@ -664,11 +636,13 @@ app.addEventListener('change', event => {
 });
 
 document.addEventListener('click', async event => {
-  if (mobileNav.getAttribute('aria-expanded') === 'true' && !mobileNav.contains(event.target)) {
-    const action = event.target.closest('#site-navigation button');
-    if (action?.id === 'account-button') menuDialogs.add(accountDialog);
-    else if (action?.dataset.action === 'settings') menuDialogs.add(settings);
-    if (action || !siteNav.contains(event.target)) toggleMobileNav(false);
+  const collectionMenu = app.querySelector('.collection-actions[open]');
+  if (collectionMenu) {
+    const action = event.target.closest('.collection-menu button');
+    if (action || !collectionMenu.contains(event.target)) {
+      collectionMenu.open = false;
+      if (action) collectionMenu.querySelector('summary').focus({ preventScroll: true });
+    }
   }
   const link = event.target.closest('a[data-nav]');
   if (link && !event.defaultPrevented && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
@@ -732,9 +706,13 @@ document.addEventListener('keydown', event => {
     closeMobileSearch();
     return;
   }
-  if (event.key === 'Escape' && mobileNav.getAttribute('aria-expanded') === 'true') {
-    toggleMobileNav(false, true);
-    return;
+  if (event.key === 'Escape') {
+    const collectionMenu = app.querySelector('.collection-actions[open]');
+    if (collectionMenu) {
+      collectionMenu.open = false;
+      collectionMenu.querySelector('summary').focus({ preventScroll: true });
+      return;
+    }
   }
   if (event.isComposing || settings.open || libraryDialog.open || accountDialog.open
     || practiceDialog.open || transferDialog.open) return;
