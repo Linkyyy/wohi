@@ -4,6 +4,7 @@ const configForm = $('admin-config');
 const fields = $('provider-fields');
 const logout = $('admin-logout');
 const disable = $('provider-disable');
+const dictionaryCard = $('admin-dictionary');
 let busy = false;
 let writable = false;
 
@@ -30,6 +31,7 @@ async function api(path, method = 'GET', body) {
 }
 
 function showLogin(available = true) {
+  dictionaryCard.hidden = true;
   configForm.hidden = true;
   logout.hidden = true;
   loginForm.hidden = false;
@@ -69,6 +71,7 @@ async function run(action) {
 }
 
 async function loadConfig() {
+  dictionaryCard.hidden = false;
   configForm.hidden = false;
   logout.hidden = false;
   loginForm.hidden = true;
@@ -120,6 +123,33 @@ logout.addEventListener('click', () => {
     await api('/api/admin-session', 'DELETE');
     showLogin();
     message('已退出管理后台。');
+  });
+});
+
+$('dictionary-import').addEventListener('submit', event => {
+  event.preventDefault();
+  const field = $('dictionary-file');
+  const file = field.files[0];
+  if (!file) return;
+  run(async () => {
+    const submit = event.submitter;
+    if (submit) submit.disabled = true;
+    try {
+      if (file.size > 50 * 1024 * 1024) throw new Error('词库文件过大。');
+      const blob = /\.gz$/i.test(file.name) ? file
+        : await new Response(file.stream().pipeThrough(new CompressionStream('gzip'))).blob();
+      if (blob.size > 3_000_000) throw new Error('压缩后的词库文件须小于 3 MB。');
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      let data = '';
+      for (let offset = 0; offset < bytes.length; offset += 16384) {
+        data += String.fromCharCode(...bytes.subarray(offset, offset + 16384));
+      }
+      const result = await api('/api/admin-dictionary', 'POST', { encoded: btoa(data) });
+      message(`已导入 ${result.imported.toLocaleString('zh-CN')} 个${result.language === 'ja' ? '日语' : '英语'}词条。`);
+      field.value = '';
+    } finally {
+      if (submit) submit.disabled = false;
+    }
   });
 });
 

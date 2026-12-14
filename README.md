@@ -1,10 +1,10 @@
-# woji 词典
+# Wohi 词典
 
-在首页切换英语或日语。英汉词库支持单词、短语、常见词形和中文反查。日汉词库支持日语汉字、假名、罗马字和中文反查。词条可存入本机浏览器的生词本；发音使用浏览器可用的英语或日语语音。
+首次打开默认使用英语，首页可以切换日语，浏览器会记住上次选择。英汉词库支持单词、短语、常见词形和中文反查。日汉词库支持日语汉字、假名、罗马字和中文反查。词条可存入本机浏览器的生词本；发音使用浏览器可用的英语或日语语音。
 
 在首页输入词语时可预览本地词库候选。可用方向键和回车选择，也可直接提交查询。结果页有独立地址，找到多个词条时可在候选框中切换。
 
-在词条详情选择「收藏」，可把单词添加到一个或多个收藏夹。生词本支持新建、重命名和删除收藏夹。删除收藏夹时，仅存在于该夹的词条会移到默认收藏夹。旧版收藏会出现在默认收藏夹。收藏保存在当前浏览器中。
+在词条详情选择「收藏」，可把单词添加到一个或多个收藏夹。生词本支持新建、重命名和删除收藏夹。删除收藏夹时，仅存在于该夹的词条会移到默认收藏夹。旧版收藏会出现在默认收藏夹。访客收藏保存在当前浏览器。登录后使用账号收藏，可在多台设备访问。在账号面板选择「合并本机收藏」可将访客收藏合并到账号。
 
 在顶部「设置」中可选择黑白、松绿、海蓝、暖棕或深色。黑白是默认配色，选择会保存在当前浏览器。
 
@@ -19,6 +19,53 @@
 没有登录 Vercel CLI 时，可用 `npx vercel@69.1.0 deploy --temporary --yes` 创建临时部署。本地构建完成后，CLI 会给出访问地址和认领链接。[Vercel 临时部署文档](https://vercel.com/docs/deployments/deploy-without-logging-in)
 
 本地词库可直接使用。Vercel 使用 Runtime Cache，成功生成的词条最多缓存 30 天，查不到的结果缓存 12 小时。[Vercel Runtime Cache 文档](https://vercel.com/docs/runtime-cache)
+
+## Cloudflare D1
+
+Vercel 使用 Cloudflare D1 保存账号、收藏夹和导入词库。创建 D1 数据库，在 Cloudflare 控制台的 D1 Console 执行 [建表 SQL](migrations/0001_wohi.sql)。也可安装并登录 Wrangler 后执行以下命令，把 `wohi` 换成数据库名。
+
+```sh
+npx wrangler d1 execute wohi --remote --file migrations/0001_wohi.sql
+```
+
+在 Vercel 项目环境变量中填写 `CLOUDFLARE_ACCOUNT_ID`、`WOHI_D1_DATABASE_ID` 和 `CLOUDFLARE_API_TOKEN`，然后重新部署。API Token 需要该 Cloudflare 账号的 D1 Edit 权限，仅供服务端使用。本地开发未配置 D1 时，账号和导入词库使用本地 SQLite。
+
+## 词库导入与导出
+
+登录 `/admin` 后，可分别下载英汉、日汉词库为 `.json.gz`，也可以上传 `.json` 或 `.json.gz`。导出包含当前语言的内置词条和导入词条。导入按词头合并，覆盖同名释义并保留其余词条。压缩文件上限为 3 MB，单次最多 65,000 条。
+
+以下是最小的日语词库文件。
+
+```json
+{
+  "version": 1,
+  "language": "ja",
+  "entries": [
+    { "word": "木漏れ日", "readings": ["こもれび"], "meanings": [{ "zh": "从树叶缝隙间洒下的阳光。" }] }
+  ]
+}
+```
+
+英语使用 `"language": "en"`，可用 `phonetic` 提供音标。两个语言都可提供 `aliases`（可检索别名）、`examples`（含 `en` 或 `ja` 及 `zh` 的对象数组）和 `related`（关联词字符串数组）。已有词库的来源与许可随导出记录保存于 `source` 字段所链接的页面。
+
+## 日语查询 API
+
+`GET /api/ja?word=猫` 查一个词。批量查询使用 `POST /api/ja`，请求体为 `{"words":["猫","食べる","neko"]}`，一次最多 25 个词。接口允许浏览器跨域访问，无需登录。它查找本地词库及已有缓存。
+
+```js
+const response = await fetch('https://woji-iota.vercel.app/api/ja', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ words: ['猫', '食べる', '木漏れ日'] })
+});
+if (!response.ok) throw new Error(`查词失败 (${response.status})`);
+const { results } = await response.json();
+for (const { query, status, entries } of results) {
+  console.log(query, status, entries[0]?.reading, entries[0]?.meanings[0]?.zh);
+}
+```
+
+返回 `{language, results}`。每个结果包含 `query`、`status`（`ok` 或 `not_found`）、`total`、`source` 和最多五个 `entries`，顺序与输入一致。词条提供 `word`、`reading`、`meanings[].zh` 等字段。输入格式错误返回 HTTP 400，单个词未命中仍返回 HTTP 200，可通过该词的 `status` 判断。
 
 ## 管理后台
 

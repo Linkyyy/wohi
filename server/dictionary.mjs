@@ -54,24 +54,30 @@ function matchScore(row, key, inChinese, minPrefixLength) {
   return Infinity;
 }
 
-export function loadDictionary() {
+export function loadDictionary(custom = []) {
   const featured = JSON.parse(readFileSync(new URL('../data/featured.json', import.meta.url), 'utf8'));
   const compressed = readFileSync(new URL('../data/ecdict.json.gz', import.meta.url));
   const ecdict = JSON.parse(gunzipSync(compressed).toString('utf8'));
-  const rows = featured.map(item => index(item, 'featured'));
-  const byWord = new Map(rows.map(row => [row.word, row.entry]));
+  const rows = [];
+  const byWord = new Map();
+  function add(item, corpus) {
+    const row = index(item, corpus);
+    if (byWord.has(row.word)) return;
+    rows.push(row);
+    byWord.set(row.word, row.entry);
+  }
+  for (const item of custom) add(item, 'imported');
+  for (const item of featured) add(item, 'featured');
   for (const [word, phonetic, meanings, english, forms] of ecdict) {
     const key = normalizeQuery(word);
     if (byWord.has(key)) continue;
-    const row = index({
+    add({
       word,
       phonetic,
       meanings: meanings.map(([pos, zh]) => ({ pos, zh })),
       english,
       forms
     }, 'ecdict');
-    rows.push(row);
-    byWord.set(key, row.entry);
   }
 
   function findMatches(query, minPrefixLength = 2) {
@@ -88,6 +94,10 @@ export function loadDictionary() {
 
   return {
     count: rows.length,
+    exportEntries: () => rows.map(({ entry, forms, aliases }) => ({
+      word: entry.word, phonetic: entry.phonetic, meanings: entry.meanings,
+      english: entry.english, examples: entry.examples, related: entry.related, forms, aliases
+    })),
     suggest(query) {
       const matches = findMatches(query, 1);
       const entries = matches.slice(0, SUGGESTION_LIMIT).map(({ entry }) => ({

@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f7f7">
-  <meta name="description" content="woji 英汉与日汉词典。查询英语、日语与中文关键词，查看释义、读音和例句。">
-  <meta property="og:site_name" content="woji">
-  <title>woji</title>
+  <meta name="description" content="Wohi 英汉与日汉词典。查询英语、日语与中文关键词，查看释义、读音和例句。">
+  <meta property="og:site_name" content="Wohi">
+  <title>Wohi</title>
   <link rel="icon" href="/favicon.ico?v=2">
   <link rel="preload" href="/assets/source-serif-4.woff2" as="font" type="font/woff2" crossorigin>
   <script src="/theme.js"></script>
@@ -16,13 +16,14 @@
 <body data-page="home">
   <header class="masthead">
     <div class="frame masthead-inner">
-      <a class="brand" href="/" data-nav aria-label="woji 查词首页">
-        <span class="brand-name" lang="en">woji</span>
+      <a class="brand" href="/" data-nav aria-label="Wohi 查词首页">
+        <span class="brand-name" lang="en">Wohi</span>
       </a>
       <nav class="navigation" aria-label="主要导航">
         <a class="nav-link" id="search-nav" href="/" data-nav aria-current="page"><span data-icon="search"></span>查词</a>
         <a class="nav-link" id="favorites-nav" href="/favorites" data-nav><span data-icon="bookmark"></span>生词本<span id="saved-count" class="nav-count" hidden></span></a>
         <button class="nav-link" type="button" data-action="settings" aria-haspopup="dialog" aria-controls="settings-dialog"><span data-icon="settings"></span>设置</button>
+        <button class="nav-link" id="account-button" type="button" aria-haspopup="dialog" aria-controls="account-dialog">登录</button>
       </nav>
     </div>
   </header>
@@ -49,6 +50,35 @@
     </div>
   </dialog>
   <dialog class="dialog" id="library-dialog" aria-labelledby="library-dialog-title"></dialog>
+  <dialog class="dialog" id="account-dialog" aria-labelledby="account-heading">
+    <form method="dialog" class="dialog-header">
+      <h2 id="account-heading">账号</h2>
+      <button class="icon-button" type="submit" aria-label="关闭账号"><span data-icon="close"></span></button>
+    </form>
+    <div class="dialog-content">
+      <p id="account-message" role="status"></p>
+      <form id="account-login" class="account-fields">
+        <label class="name-field">用户名
+          <input class="name-input" name="username" autocomplete="username" pattern="[A-Za-z0-9][A-Za-z0-9._\-]{2,31}" maxlength="32" required>
+        </label>
+        <label class="name-field">密码
+          <input class="name-input" name="password" type="password" autocomplete="current-password" minlength="10" maxlength="128" required>
+        </label>
+        <div class="account-actions">
+          <button class="primary-button" type="submit" value="login">登录</button>
+          <button class="button secondary-button" type="submit" value="register">注册</button>
+        </div>
+      </form>
+      <section id="account-profile" class="account-fields" hidden>
+        <p id="account-user"></p>
+        <p>收藏夹会随账号在设备之间同步。</p>
+        <div class="account-actions">
+          <button class="button secondary-button" id="account-merge" type="button">合并本机收藏</button>
+          <button class="button secondary-button" id="account-logout" type="button">退出登录</button>
+        </div>
+      </section>
+    </div>
+  </dialog>
 
   <div id="announcement" class="visually-hidden" role="status" aria-live="polite"></div>
   <div id="toast" class="toast" role="status" hidden></div>

@@ -1,20 +1,14 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { LookupError } from './deepseek.mjs';
-import { readJson, sendJson } from './http-json.mjs';
+import { readJson, sameOrigin, sendJson } from './http-json.mjs';
+import { makeWordpack, readWordpack } from './wordpacks.mjs';
 
 const COOKIE = 'woji_admin_session';
 const SESSION_AGE = 8 * 60 * 60;
 const LOGIN_WINDOW = 60_000;
 const hash = value => createHash('sha256').update(value).digest();
 
-function sameOrigin(request) {
-  if (request.headers['sec-fetch-site'] === 'cross-site') return false;
-  const origin = request.headers.origin;
-  if (!origin) return true;
-  return URL.canParse(origin) && new URL(origin).host === request.headers.host;
-}
-
-export function createAdmin(settings, { password = process.env.WOJI_ADMIN_PASSWORD, secure = Boolean(process.env.VERCEL) } = {}) {
+export function createAdmin(settings, { password = process.env.WOJI_ADMIN_PASSWORD, secure = Boolean(process.env.VERCEL), dictionary } = {}) {
   const passwordHash = password ? hash(password) : null;
   const signingKey = password ? createHmac('sha256', password).update('woji-admin-cookie-v1').digest() : null;
   let failures = [];
@@ -72,6 +66,23 @@ export function createAdmin(settings, { password = process.env.WOJI_ADMIN_PASSWO
         return sendJson(response, 200, { authenticated: true });
       }
       response.setHeader('Allow', 'GET, POST, DELETE');
+    } else if (route === '/api/admin-dictionary') {
+      if (!authenticated(request)) return unauthorized(response);
+      if (request.method === 'GET') {
+        const language = new URL(request.url, 'http://localhost').searchParams.get('lang') ?? 'en';
+        const entries = await dictionary.exportEntries(language);
+        response.writeHead(200, {
+          'Content-Type': 'application/gzip',
+          'Content-Disposition': `attachment; filename="wohi-${language}.json.gz"`,
+          'Cache-Control': 'no-store'
+        });
+        return response.end(makeWordpack(language, entries));
+      }
+      if (request.method === 'POST') {
+        const { language, entries } = await readWordpack(request);
+        return sendJson(response, 200, await dictionary.importEntries(language, entries));
+      }
+      response.setHeader('Allow', 'GET, POST');
     } else {
       if (!authenticated(request)) return unauthorized(response);
       if (request.method === 'GET') return sendJson(response, 200, await settings.status());

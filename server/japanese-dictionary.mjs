@@ -5,7 +5,7 @@ import { normalizeQuery } from './dictionary.mjs';
 
 const japaneseKey = value => normalizeQuery(value, 'ja');
 
-function wordsIndexed(item, featured) {
+function wordsIndexed(item, corpus) {
   const word = item.word.normalize('NFKC');
   const readings = item.readings ?? [];
   const meanings = item.meanings ?? [{ zh: item.glosses.join('；') }];
@@ -37,7 +37,7 @@ function wordsIndexed(item, featured) {
       examples: item.examples ?? [],
       related: item.related ?? [],
       origin: 'local',
-      corpus: featured ? 'ja-featured' : 'zh-ja-dict'
+      corpus
     }
   };
 }
@@ -54,18 +54,24 @@ function matchScore(row, exact, key) {
   return Infinity;
 }
 
-export function loadJapaneseDictionary() {
+export function loadJapaneseDictionary(custom = []) {
   const featured = JSON.parse(readFileSync(new URL('../data/japanese-featured.json', import.meta.url), 'utf8'));
   const compressed = readFileSync(new URL('../data/japanese.json.gz', import.meta.url));
   const data = JSON.parse(gunzipSync(compressed).toString('utf8'));
-  const rows = featured.map(item => wordsIndexed(item, true));
-  const byWord = new Map(rows.map(row => [row.exact, row.entry]));
+  const rows = [];
+  const byWord = new Map();
+  function add(item, corpus) {
+    const row = wordsIndexed(item, corpus);
+    if (byWord.has(row.exact)) return;
+    rows.push(row);
+    byWord.set(row.exact, row.entry);
+  }
+  for (const item of custom) add(item, 'imported');
+  for (const item of featured) add(item, 'ja-featured');
   for (const [word, readings, glosses, parts] of data) {
     const key = normalizeQuery(word);
     if (byWord.has(key)) continue;
-    const row = wordsIndexed({ word, readings, glosses, pos: parts.join(' / ') }, false);
-    rows.push(row);
-    byWord.set(key, row.entry);
+    add({ word, readings, glosses, pos: parts.join(' / ') }, 'zh-ja-dict');
   }
 
   function matches(query) {
@@ -82,6 +88,10 @@ export function loadJapaneseDictionary() {
 
   return {
     count: rows.length,
+    exportEntries: () => rows.map(({ entry, aliases, glosses }) => ({
+      word: entry.word, readings: entry.readings, romaji: entry.romaji, pos: entry.pos,
+      meanings: entry.meanings, examples: entry.examples, related: entry.related, aliases, glosses
+    })),
     suggest(query) {
       const results = matches(query);
       const entries = results.slice(0, 7).map(({ entry }) => ({

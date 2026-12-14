@@ -72,7 +72,7 @@ export function iconButton(action, label, name, attrs = '') {
 
 function sourceLabel(entry, source) {
   if (entry.origin === 'local') {
-    const name = { ecdict: 'ECDICT 词库', 'zh-ja-dict': 'zh-ja-dict 与 JMdict' }[entry.corpus] ?? '内置双语词条';
+    const name = { ecdict: 'ECDICT 词库', 'zh-ja-dict': 'zh-ja-dict 与 JMdict', imported: '管理员导入' }[entry.corpus] ?? '内置双语词条';
     return `<span class="entry-badge" title="${name}">${icon('database')}本地词库</span>`;
   }
   return `<span class="entry-badge entry-badge-ai">${icon('sparkles')}${source === 'cache' ? 'AI 缓存' : 'AI 补充'}</span>`;

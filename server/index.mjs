@@ -2,11 +2,14 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createAdmin } from './admin.mjs';
+import { createAccounts } from './accounts.mjs';
+import { openD1 } from './d1.mjs';
 import { serveDictionaryApi } from './http-api.mjs';
 import { sendJson } from './http-json.mjs';
 import { createLookup } from './lookup.mjs';
 import { createProviderSettings } from './provider-settings.mjs';
 import { openSqliteCache } from './sqlite-cache.mjs';
+import { openWordpacks } from './wordpacks.mjs';
 
 const DEFAULT_CACHE = fileURLToPath(new URL('../.runtime/lexicon.sqlite', import.meta.url));
 const PAGE = ['index.html', 'text/html; charset=utf-8'];
@@ -22,6 +25,7 @@ const ASSETS = new Map([
   ['/ui.js', ['ui.js', 'text/javascript; charset=utf-8']],
   ['/search-box.js', ['search-box.js', 'text/javascript; charset=utf-8']],
   ['/favorites.js', ['favorites.js', 'text/javascript; charset=utf-8']],
+  ['/account.js', ['account.js', 'text/javascript; charset=utf-8']],
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
   ['/assets/forest-light.webp', ['assets/forest-light.webp', 'image/webp']],
   ['/assets/source-serif-4.woff2', ['assets/source-serif-4.woff2', 'font/woff2']],
@@ -31,19 +35,23 @@ const ASSETS = new Map([
 export function createApp({
   cachePath = process.env.CACHE_PATH || DEFAULT_CACHE,
   generate,
+  db,
   adminPassword = process.env.WOJI_ADMIN_PASSWORD,
   providerOptions = {}
 } = {}) {
   const cache = openSqliteCache(cachePath);
+  const database = db ?? openD1() ?? cache.query;
   const settings = createProviderSettings({
     store: cache.settings,
     secret: process.env.WOJI_CONFIG_SECRET || adminPassword,
     ...providerOptions
   });
-  const admin = createAdmin(settings, { password: adminPassword });
   const dictionary = createLookup({
-    cache, resolveGenerate: generate === undefined ? settings.resolveGenerate : () => generate
+    cache, wordpacks: openWordpacks(database),
+    resolveGenerate: generate === undefined ? settings.resolveGenerate : () => generate
   });
+  const admin = createAdmin(settings, { password: adminPassword, dictionary });
+  const accounts = createAccounts(database);
   const server = createServer({ requestTimeout: 35000, headersTimeout: 10000 }, async (request, response) => {
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('Referrer-Policy', 'same-origin');
@@ -54,7 +62,7 @@ export function createApp({
         response.setHeader('X-Frame-Options', 'DENY');
         response.setHeader('X-Robots-Tag', 'noindex, nofollow');
       }
-      if (pathname.startsWith('/api/')) return serveDictionaryApi(request, response, dictionary, { route: pathname, admin });
+      if (pathname.startsWith('/api/')) return serveDictionaryApi(request, response, dictionary, { route: pathname, admin, accounts });
       if (['GET', 'HEAD'].includes(request.method) && ASSETS.has(pathname)) {
         const [file, contentType] = ASSETS.get(pathname);
         const contents = await readFile(new URL(`../public/${file}`, import.meta.url));
@@ -80,5 +88,5 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const port = Number(process.env.PORT || 3000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid PORT');
   const host = process.env.HOST || '0.0.0.0';
-  createApp().listen(port, host, () => console.log(`woji is listening on ${host}:${port}`));
+  createApp().listen(port, host, () => console.log(`Wohi is listening on ${host}:${port}`));
 }

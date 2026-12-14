@@ -19,7 +19,10 @@ function readJson(storage, key) {
 }
 
 function load(storage) {
-  const current = readJson(storage, FAVORITES_KEY);
+  return decode(readJson(storage, FAVORITES_KEY), readJson(storage, LEGACY_KEY));
+}
+
+function decode(current, legacy) {
   if (Array.isArray(current?.folders) && Array.isArray(current.entries)) {
     const entries = new Map(current.entries.filter(isEntry).map(entry => [entry.id, entry]));
     const folders = current.folders
@@ -36,15 +39,14 @@ function load(storage) {
     }
     return { folders, entries };
   }
-  const legacy = readJson(storage, LEGACY_KEY);
   const entries = new Map((Array.isArray(legacy) ? legacy.filter(isEntry) : []).map(entry => [entry.id, entry]));
   const fallback = defaultFolder();
   fallback.entryIds = [...entries.keys()];
   return { folders: [fallback], entries };
 }
 
-export function createFavorites(storage, onStorageError = () => {}) {
-  let library = load(storage);
+export function createFavorites(storage, onStorageError = () => {}, initial) {
+  let library = initial ? decode(initial) : load(storage);
   let persistent = Boolean(storage);
 
   function refresh() {
@@ -102,6 +104,7 @@ export function createFavorites(storage, onStorageError = () => {}) {
 
   return {
     refresh,
+    snapshot: () => ({ folders: library.folders, entries: [...library.entries.values()] }),
     folders: () => library.folders,
     folder,
     entries: id => (folder(id)?.entryIds ?? []).map(entryId => library.entries.get(entryId)).filter(Boolean),

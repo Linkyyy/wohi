@@ -1,3 +1,4 @@
+import { connectAccount } from './account.js';
 import { createFavorites, DEFAULT_FOLDER, FAVORITES_KEY } from './favorites.js';
 import { connectSearchBox, searchBox, validatedQuery } from './search-box.js';
 import {
@@ -23,7 +24,8 @@ const counts = new Map();
 let preferredLanguage = readLanguage();
 let language = preferredLanguage;
 let storageProblem = false;
-const favorites = createFavorites(storage, () => { storageProblem = true; });
+const guestFavorites = createFavorites(storage, () => { storageProblem = true; });
+let favorites = guestFavorites;
 
 let page = 'home';
 let folderId = DEFAULT_FOLDER;
@@ -136,7 +138,7 @@ function termLink(query) {
 function renderHome() {
   const dictionary = DICTIONARIES[language];
   const history = recent[language];
-  document.title = 'woji';
+  document.title = 'Wohi';
   app.innerHTML = `<section class="home-page" aria-labelledby="home-heading">
     <div class="home-search">
       <nav class="language-switch" aria-label="词库语言">
@@ -182,7 +184,7 @@ function displayResults() {
         <span class="select-wrap"><select id="result-candidates" aria-label="选择候选词">${result.entries.map(item => `<option value="${escapeHtml(item.id)}" ${item.id === entry.id ? 'selected' : ''}>${escapeHtml(item.word)}</option>`).join('')}</select>${icon('down')}</span>
       </label>`;
     region.innerHTML = renderEntry(entry, result.source, favorites.memberships(entry.id).length > 0);
-    document.title = `${entry.word} · woji`;
+    document.title = `${entry.word} · Wohi`;
     $('announcement').textContent = `找到 ${result.total} 个词条，当前显示 ${entry.word}。`;
     return;
   }
@@ -207,7 +209,7 @@ async function renderResults(url) {
   const query = validatedQuery(url.searchParams.get('q'));
   const selected = url.searchParams.get('entry');
   const fromFolder = url.searchParams.get('folder');
-  document.title = query ? `${query} · woji` : '查询结果 · woji';
+  document.title = query ? `${query} · Wohi` : '查询结果 · Wohi';
   app.innerHTML = `<section class="results-page" aria-label="查询结果">
     <div class="results-search">
       <a class="back-link" href="${escapeHtml(fromFolder ? folderPath(fromFolder) : homePath(language))}" data-nav>${icon('arrow-left')}${fromFolder ? '生词本' : '首页'}</a>
@@ -259,7 +261,7 @@ function renderFavorites(url = new URL(location.href)) {
   const folder = favorites.folder(url.searchParams.get('folder')) ?? favorites.folder(DEFAULT_FOLDER);
   folderId = folder.id;
   const entries = favorites.entries(folderId);
-  document.title = '生词本 · woji';
+  document.title = '生词本 · Wohi';
   app.innerHTML = `<section class="favorites-page frame" aria-labelledby="favorites-heading">
     <header class="library-heading">
       <div><h1 id="favorites-heading">生词本</h1><p>${favorites.count()} 个词条 · ${favorites.folders().length} 个收藏夹</p></div>
@@ -447,14 +449,18 @@ libraryDialog.addEventListener('change', event => {
   else modal.selected.delete(checkbox.value);
 });
 
-libraryDialog.addEventListener('submit', event => {
+libraryDialog.addEventListener('submit', async event => {
   const action = event.target.dataset.dialogForm;
   if (!action || !modal) return;
   event.preventDefault();
   const data = new FormData(event.target);
+  const submit = event.submitter;
+  if (submit) submit.disabled = true;
   try {
     if (action === 'membership') {
-      favorites.save(modal.entry, [...modal.selected], modal.query);
+      const { entry, query } = modal;
+      const folders = [...modal.selected];
+      await changeFavorites('save', { entry, folders, query }, entry, folders, query);
       libraryDialog.close();
       updateNav();
       updateBookmark();
@@ -462,7 +468,9 @@ libraryDialog.addEventListener('submit', event => {
       return;
     }
     if (action === 'inline-folder') {
-      const id = favorites.createFolder(data.get('folder-name'));
+      const name = data.get('folder-name');
+      const id = await changeFavorites('createFolder', { name }, name);
+      if (!libraryDialog.open) return;
       modal.selected.add(id);
       modal.creating = false;
       renderLibraryDialog();
@@ -471,7 +479,8 @@ libraryDialog.addEventListener('submit', event => {
       return;
     }
     if (action === 'delete') {
-      favorites.deleteFolder(modal.id);
+      const { id } = modal;
+      await changeFavorites('deleteFolder', { id }, id);
       libraryDialog.close();
       navigate(folderPath(), { replace: true });
       favoriteToast('已删除收藏夹');
@@ -479,13 +488,15 @@ libraryDialog.addEventListener('submit', event => {
     }
     const name = data.get('folder-name');
     const renaming = modal.kind === 'rename';
-    const id = renaming ? modal.id : favorites.createFolder(name);
-    if (renaming) favorites.renameFolder(id, name);
+    const id = renaming ? modal.id : await changeFavorites('createFolder', { name }, name);
+    if (renaming) await changeFavorites('renameFolder', { id, name }, id, name);
     libraryDialog.close();
     navigate(folderPath(id), { replace: renaming });
     favoriteToast(renaming ? '名称已更新' : '已新建收藏夹');
   } catch (error) {
     showDialogError(error);
+  } finally {
+    if (submit) submit.disabled = false;
   }
 });
 
@@ -537,7 +548,7 @@ app.addEventListener('change', event => {
   $('result-candidates')?.focus({ preventScroll: true });
 });
 
-document.addEventListener('click', event => {
+document.addEventListener('click', async event => {
   const link = event.target.closest('a[data-nav]');
   if (link && !event.defaultPrevented && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
     event.preventDefault();
@@ -560,13 +571,21 @@ document.addEventListener('click', event => {
       renderLibraryDialog();
       libraryDialog.querySelector('.name-input').focus();
       break;
-    case 'remove-word':
-      favorites.removeFromFolder(button.dataset.id, folderId);
+    case 'remove-word': {
+      const id = button.dataset.id;
+      try {
+        await changeFavorites('removeFromFolder', { id, folderId }, id, folderId);
+      } catch (error) {
+        toast(error.message);
+        break;
+      }
+      if (page !== 'favorites') break;
       updateNav();
       renderFavorites();
       $('folder-heading')?.focus({ preventScroll: true });
       favoriteToast('已从此收藏夹移除');
       break;
+    }
     case 'clear-history':
       recent[language] = [];
       saveRecent(language);
@@ -631,3 +650,10 @@ settings.addEventListener('change', event => {
   if (!themes.choose(event.target.value)) toast('配色已应用。浏览器存储不可用，本次选择仅保留在当前会话。');
 });
 renderRoute();
+
+const changeFavorites = connectAccount(guestFavorites, library => {
+  favorites = library;
+  updateNav();
+  if (page === 'favorites' && !libraryDialog.open) renderFavorites();
+  else if (page === 'results') updateBookmark();
+}, toast);

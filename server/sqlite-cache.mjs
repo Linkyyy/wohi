@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { normalizeQuery } from './dictionary.mjs';
@@ -31,6 +31,7 @@ function lookupStatements(db, table) {
 export function openSqliteCache(path) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path, { timeout: 4000 });
+  db.exec(readFileSync(new URL('../migrations/0001_wohi.sql', import.meta.url), 'utf8'));
   db.exec(`
     PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS admin_settings (
@@ -48,6 +49,7 @@ export function openSqliteCache(path) {
     ON CONFLICT (id) DO UPDATE SET value = excluded.value
   `);
   return {
+    query: (sql, params = []) => db.prepare(sql).all(...params),
     settings: {
       name: 'SQLite',
       read: () => readSetting.get()?.value,

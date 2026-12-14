@@ -583,6 +583,9 @@ body[data-page="home"] .main {
 .name-input { width: 100%; min-width: 0; padding: 8px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--ink); }
 .name-field { display: grid; gap: 7px; font-size: 14px; color: var(--muted); }
 .dialog-content .form-error { margin-top: 7px; color: var(--notice); font-size: 13px; }
+.account-fields { display: grid; gap: 12px; margin-top: 12px; }
+.account-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#account-message:empty { display: none; }
 
 .toast {
   position: fixed;
