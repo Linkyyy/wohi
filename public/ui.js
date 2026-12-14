@@ -1,4 +1,5 @@
 const icons = {
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.2 4.2"/>',
   'arrow-right': '<path d="M4 12h15m-6-6 6 6-6 6"/>',
   'arrow-left': '<path d="M20 12H5m6 6-6-6 6-6"/>',
@@ -90,6 +91,11 @@ export function bookmarkLabel(saved) {
   return `${icon('bookmark')}<span>${saved ? '已收藏' : '收藏'}</span>`;
 }
 
+export function bookmarkButton(saved) {
+  return `<button class="bookmark-button" type="button" data-action="bookmark" aria-pressed="${saved}"
+    aria-label="${saved ? '管理收藏' : '收藏词条'}">${bookmarkLabel(saved)}</button>`;
+}
+
 function entryMeanings(entry, language) {
   return `<section class="entry-section" aria-labelledby="meaning-heading">
     <h2 id="meaning-heading">释义</h2>
@@ -159,7 +165,7 @@ export function renderEntry(entry, source, saved) {
       <div class="entry-top">
         <h1 id="entry-heading" class="headword${longWord ? ' headword-long' : ''}" tabindex="-1" lang="${language}">${escapeHtml(entry.word)}</h1>
         <div class="entry-actions">
-          <button class="bookmark-button" type="button" data-action="bookmark" aria-pressed="${saved}" aria-label="${saved ? '管理收藏' : '收藏词条'}">${bookmarkLabel(saved)}</button>
+          ${bookmarkButton(saved)}
           ${iconButton('share', '复制词条链接', 'link')}
         </div>
       </div>

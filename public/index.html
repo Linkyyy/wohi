@@ -2,7 +2,7 @@
 <html lang="zh-CN" data-theme="mono">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f7f7f7">
   <meta name="description" content="Wohi 英汉与日汉词典。查询英语、日语与中文关键词，查看释义、读音和例句。">
   <meta property="og:site_name" content="Wohi">
@@ -19,7 +19,9 @@
       <a class="brand" href="/" data-nav aria-label="Wohi 查词首页">
         <span class="brand-name" lang="en">Wohi</span>
       </a>
-      <nav class="navigation" aria-label="主要导航">
+      <button class="icon-button mobile-nav-toggle" id="mobile-nav-toggle" type="button" aria-expanded="false"
+        aria-controls="site-navigation" aria-label="打开导航菜单"><span data-icon="menu"></span></button>
+      <nav class="navigation" id="site-navigation" aria-label="主要导航">
         <a class="nav-link" id="search-nav" href="/" data-nav aria-current="page"><span data-icon="search"></span>查词</a>
         <a class="nav-link" id="favorites-nav" href="/favorites" data-nav><span data-icon="bookmark"></span>生词本<span id="saved-count" class="nav-count" hidden></span></a>
         <button class="nav-link" type="button" data-action="settings" aria-haspopup="dialog" aria-controls="settings-dialog"><span data-icon="settings"></span>设置</button>

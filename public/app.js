@@ -4,7 +4,7 @@ import { connectFavoritesTransfer } from './favorites-transfer.js';
 import { connectPractice, practiceMenu } from './practice.js';
 import { connectSearchBox, searchBox, validatedQuery } from './search-box.js';
 import {
-  bookmarkLabel, dictionaryLanguage, DICTIONARIES, escapeHtml, homePath, icon, iconButton, renderEntry, resultPath
+  bookmarkButton, bookmarkLabel, dictionaryLanguage, DICTIONARIES, escapeHtml, homePath, icon, iconButton, renderEntry, resultPath
 } from './ui.js';
 
 const RECENT_KEYS = { en: 'lexicon.recent.v1', ja: 'woji.recent.ja.v1' };
@@ -16,6 +16,10 @@ const libraryDialog = $('library-dialog');
 const accountDialog = $('account-dialog');
 const practiceDialog = $('practice-dialog');
 const transferDialog = $('transfer-dialog');
+const mobileNav = $('mobile-nav-toggle');
+const siteNav = $('site-navigation');
+const mobileLayout = matchMedia('(max-width: 640px)');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const themes = globalThis.wojiTheme;
 
 let storage;
@@ -101,6 +105,8 @@ function folderPath(id = DEFAULT_FOLDER) {
 
 function navigate(href, { replace = false, record = true } = {}) {
   const url = new URL(href, location.href);
+  const origin = page === 'home' && url.pathname === '/results' && mobileLayout.matches && !reducedMotion.matches
+    ? app.querySelector('.search-box')?.getBoundingClientRect() : null;
   if (url.pathname === '/results' && !url.searchParams.has('folder') && record) {
     remember(validatedQuery(url.searchParams.get('q')), dictionaryLanguage(url.searchParams.get('lang')));
   }
@@ -110,7 +116,40 @@ function navigate(href, { replace = false, record = true } = {}) {
   renderRoute();
   window.scrollTo(0, 0);
   app.focus({ preventScroll: true });
+  if (origin) {
+    const form = app.querySelector('.results-dock .search-box');
+    if (!form?.animate) return;
+    const destination = form.getBoundingClientRect();
+    form.animate([
+      { transform: `translate(${origin.left - destination.left}px, ${origin.top - destination.top}px) scale(${origin.width / destination.width}, ${origin.height / destination.height})` },
+      { transform: 'none' }
+    ], { duration: 330, easing: 'cubic-bezier(.22,.75,.28,1)' });
+  }
 }
+
+function toggleMobileNav(open, restoreFocus = false) {
+  mobileNav.setAttribute('aria-expanded', String(open));
+  mobileNav.setAttribute('aria-label', open ? '关闭导航菜单' : '打开导航菜单');
+  if (restoreFocus) mobileNav.focus();
+}
+
+function positionResultDock() {
+  const viewport = window.visualViewport;
+  const dock = app.querySelector('.results-dock');
+  if (!dock || !viewport) return;
+  const inset = viewport.scale > 1.01 ? 0 : Math.max(0, Math.round(innerHeight - viewport.height - viewport.offsetTop));
+  dock.style.setProperty('--keyboard-inset', `${inset}px`);
+}
+
+mobileNav.addEventListener('click', () => toggleMobileNav(mobileNav.getAttribute('aria-expanded') !== 'true'));
+mobileLayout.addEventListener('change', () => toggleMobileNav(false));
+for (const dialog of [accountDialog, settings]) {
+  dialog.addEventListener('close', () => {
+    if (mobileLayout.matches && page !== 'results' && document.activeElement === document.body) mobileNav.focus();
+  });
+}
+window.visualViewport?.addEventListener('resize', positionResultDock);
+window.visualViewport?.addEventListener('scroll', positionResultDock);
 
 function initialRoute() {
   const url = new URL(location.href);
@@ -181,14 +220,18 @@ function displayResults() {
   const toolbar = $('result-toolbar');
   const region = $('entry-region');
   const entry = activeEntry();
+  const mobileBookmark = $('mobile-bookmark');
   toolbar.hidden = result.entries.length < 2;
+  mobileBookmark.hidden = !entry;
   if (entry) {
+    const saved = favorites.memberships(entry.id).length > 0;
+    mobileBookmark.innerHTML = bookmarkButton(saved);
     const showCount = result.total > result.entries.length ? `显示前 ${result.entries.length} 个` : '';
     toolbar.innerHTML = `<span>共 ${result.total} 个词条${showCount ? ` · ${showCount}` : ''}</span>
       <label class="candidate-picker"><span>候选词</span>
         <span class="select-wrap"><select id="result-candidates" aria-label="选择候选词">${result.entries.map(item => `<option value="${escapeHtml(item.id)}" ${item.id === entry.id ? 'selected' : ''}>${escapeHtml(item.word)}</option>`).join('')}</select>${icon('down')}</span>
       </label>`;
-    region.innerHTML = renderEntry(entry, result.source, favorites.memberships(entry.id).length > 0);
+    region.innerHTML = renderEntry(entry, result.source, saved);
     document.title = `${entry.word} · Wohi`;
     $('announcement').textContent = `找到 ${result.total} 个词条，当前显示 ${entry.word}。`;
     return;
@@ -216,13 +259,19 @@ async function renderResults(url) {
   const fromFolder = url.searchParams.get('folder');
   document.title = query ? `${query} · Wohi` : '查询结果 · Wohi';
   app.innerHTML = `<section class="results-page" aria-label="查询结果">
-    <div class="results-search">
-      <a class="back-link" href="${escapeHtml(fromFolder ? folderPath(fromFolder) : homePath(language))}" data-nav>${icon('arrow-left')}${fromFolder ? '生词本' : '首页'}</a>
-      ${searchBox(query, language)}
+    <a class="back-link" href="${escapeHtml(fromFolder ? folderPath(fromFolder) : homePath(language))}" data-nav>
+      ${icon('arrow-left')}<span class="back-destination">${fromFolder ? '生词本' : '首页'}</span><span class="back-mobile">返回</span>
+    </a>
+    <div class="results-dock">
+      <div class="results-search">
+        ${searchBox(query, language)}
+        <div id="mobile-bookmark" class="mobile-bookmark" hidden></div>
+      </div>
+      <div id="result-toolbar" class="result-toolbar" hidden></div>
     </div>
-    <div class="result-toolbar" id="result-toolbar" hidden></div>
     <div id="entry-region" aria-busy="true"></div>
   </section>`;
+  positionResultDock();
   bindSearch();
 
   const snapshot = fromFolder && selected ? favorites.entry(selected) : null;
@@ -314,6 +363,7 @@ function renderFavorites(url = new URL(location.href)) {
 }
 
 function renderRoute() {
+  toggleMobileNav(false);
   lookupRequest?.abort();
   disconnectSearch?.();
   disconnectSearch = null;
@@ -352,12 +402,13 @@ function renderRoute() {
 
 function updateBookmark() {
   const entry = activeEntry();
-  const button = app.querySelector('[data-action="bookmark"]');
-  if (!entry || !button) return;
+  if (!entry) return;
   const saved = favorites.memberships(entry.id).length > 0;
-  button.setAttribute('aria-pressed', String(saved));
-  button.setAttribute('aria-label', saved ? '管理收藏' : '收藏词条');
-  button.innerHTML = bookmarkLabel(saved);
+  for (const button of app.querySelectorAll('[data-action="bookmark"]')) {
+    button.setAttribute('aria-pressed', String(saved));
+    button.setAttribute('aria-label', saved ? '管理收藏' : '收藏词条');
+    button.innerHTML = bookmarkLabel(saved);
+  }
 }
 
 function syncPaletteOptions() {
@@ -562,6 +613,10 @@ app.addEventListener('change', event => {
 });
 
 document.addEventListener('click', async event => {
+  if (mobileNav.getAttribute('aria-expanded') === 'true' && !mobileNav.contains(event.target)) {
+    const action = event.target.closest('#site-navigation button');
+    if (action || !siteNav.contains(event.target)) toggleMobileNav(false);
+  }
   const link = event.target.closest('a[data-nav]');
   if (link && !event.defaultPrevented && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
     event.preventDefault();
@@ -617,6 +672,10 @@ document.addEventListener('click', async event => {
 });
 
 document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && mobileNav.getAttribute('aria-expanded') === 'true') {
+    toggleMobileNav(false, true);
+    return;
+  }
   if (event.isComposing || settings.open || libraryDialog.open || accountDialog.open
     || practiceDialog.open || transferDialog.open) return;
   const shortcut = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k';
