@@ -507,6 +507,7 @@ body[data-page="home"] .main {
 .collection-actions[open] summary svg:first-of-type { rotate: 180deg; }
 .collection-menu {
   position: absolute; top: calc(100% + 7px); right: 0; z-index: 6; width: 172px;
+  max-height: 65dvh; overflow-y: auto;
   padding: 5px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
   box-shadow: 0 8px 24px #00000026;
 }
@@ -526,14 +527,7 @@ body[data-page="home"] .main {
 .saved-word span, .saved-gloss { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .saved-row > .icon-button { width: 32px; height: 32px; font-size: 15px; }
 
-.practice-menu { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 12px 13px; border-bottom: 1px solid var(--line); }
-.practice-mode { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 67px; padding: 9px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-tinted); text-align: left; }
-.practice-mode:hover { border-color: var(--control-line); background: var(--tint); }
-.practice-mode strong, .practice-mode small { display: block; }
-.practice-mode strong { font-size: 14px; font-weight: 680; }
-.practice-mode small { margin-top: 2px; color: var(--muted); font-size: 11px; }
-.practice-mode-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--tint); color: var(--accent); font-size: 17px; }
-.practice-mode-arrow { color: var(--quiet); font-size: 11px; }
+.practice-menu { padding-bottom: 5px; margin-bottom: 5px; border-bottom: 1px solid var(--line); }
 
 .dialog.practice-dialog { width: min(514px, calc(100% - 28px)); border-radius: 17px; }
 .practice-header p { margin-top: 3px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
@@ -840,8 +834,6 @@ body[data-page="home"] .main {
   .saved-panel-header { padding: 12px 13px; }
   .saved-word span { flex: 1; min-width: 0; }
   .saved-row > .icon-button { min-width: 44px; min-height: 44px; }
-  .practice-menu { grid-template-columns: 1fr; gap: 6px; padding-block: 9px; }
-  .practice-mode { min-height: 48px; padding: 6px 9px; }
   .dialog {
     position: fixed; inset: auto 0 var(--keyboard-inset, 0px); margin: 0 auto; width: 100%; max-width: 640px;
     max-height: calc(var(--visual-height, 100dvh) - max(12px, env(safe-area-inset-top)));

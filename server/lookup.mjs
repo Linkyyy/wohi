@@ -111,7 +111,14 @@ export function createLookup({
           ? { ...local, status: 'ok', source: 'local' }
           : aiResult(await cache.read(normalizeQuery(query, 'ja'), 'ja'), null);
         if (result.source === null && result.entries.length) result.source = 'cache';
-        return { query, ...result, entries: result.entries.slice(0, 5) };
+        const entries = result.entries.slice(0, 5).map(entry => {
+          const pos = entry.pos || [...new Set(entry.meanings.map(m => m.pos).filter(Boolean))].join(' / ');
+          return {
+            ...entry, pos,
+            meanings: entry.meanings.map(meaning => ({ ...meaning, pos: meaning.pos || pos }))
+          };
+        });
+        return { query, ...result, pos: entries[0]?.pos ?? '', entries };
       }));
     },
     exportEntries: async language => (await dictionary(validateLanguage(language), true)).exportEntries(),

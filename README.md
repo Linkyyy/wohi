@@ -10,7 +10,7 @@
 
 ## 收藏练习与文件
 
-在生词本选中一个收藏夹，点击「卡片速记」翻面自评，点击「随机 100 词」无重复抽取至多 100 个收藏，或点击「听音选词」使用浏览器的英语或日语语音答题。每轮结束可重练答错或还不熟的词。听音选词需要至少两个同语言的收藏。
+在生词本选中一个收藏夹，打开「管理」（手机端为「…」）下拉菜单，点击「卡片速记」翻面自评，点击「随机 100 词」无重复抽取至多 100 个收藏，或点击「听音选词」使用浏览器的英语或日语语音答题。每轮结束可重练答错或还不熟的词。听音选词需要至少两个同语言的收藏。
 
 「导入」支持 Excel（.xlsx、.xls）、CSV、TSV、TXT 和 Wohi JSON 备份。Excel 读取第一个工作表。表格可使用「单词」「中文释义」列，也可以添加「语言」（en 或 ja）、「假名」「音标」「收藏夹」。无表头时，把单词放在第一列、释义放在第二列。可保留文件里的收藏夹或合并到当前夹。相同语言和词头会合并，保留已有释义。
 
@@ -62,6 +62,8 @@ npx wrangler d1 execute wohi --remote --file migrations/0001_wohi.sql
 
 `GET /api/ja?word=猫` 查一个词。批量查询使用 `POST /api/ja`，请求体为 `{"words":["猫","食べる","neko"]}`，一次最多 25 个词。接口允许浏览器跨域访问，无需登录。它查找本地词库及已有缓存。
 
+单查和批量查询均返回词性。`results[].pos` 为首个匹配词条的词性，`entries[].pos` 为各词条的词性，`meanings[].pos` 优先使用义项自己的词性，缺失时沿用词条词性。多个词性用 ` / ` 分隔，未知或未命中时返回空字符串。
+
 ```js
 const response = await fetch('https://woji-iota.vercel.app/api/ja', {
   method: 'POST',
@@ -70,8 +72,8 @@ const response = await fetch('https://woji-iota.vercel.app/api/ja', {
 });
 if (!response.ok) throw new Error(`查词失败 (${response.status})`);
 const { results } = await response.json();
-for (const { query, status, entries } of results) {
-  console.log(query, status, entries[0]?.reading, entries[0]?.meanings[0]?.zh);
+for (const { query, status, pos, entries } of results) {
+  console.log(query, status, pos, entries[0]?.reading, entries[0]?.meanings[0]?.zh);
 }
 ```
 

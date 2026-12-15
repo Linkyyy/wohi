@@ -51,10 +51,8 @@ export function practiceMenu(entries) {
   if (!entries.length) return '';
   return `<section class="practice-menu" aria-label="收藏练习">
     ${Object.entries(MODES).map(([mode, { title, hint, symbol }]) =>
-      `<button class="practice-mode" type="button" data-action="practice" data-mode="${mode}">
-        <span class="practice-mode-icon">${icon(symbol)}</span>
-        <span><strong>${title}</strong><small>${hint}</small></span>
-        <span class="practice-mode-arrow">${icon('chevron')}</span>
+      `<button type="button" data-action="practice" data-mode="${mode}" title="${hint}">
+        ${icon(symbol)}${title}
       </button>`).join('')}
   </section>`;
 }

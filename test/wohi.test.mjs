@@ -105,8 +105,13 @@ test('an administrator can round-trip a dictionary; public API serves ordered si
   assert.equal(preflight.headers.get('access-control-allow-origin'), '*');
   const single = await fetch(origin + '/api/ja?' + new URLSearchParams({ word: '猫' })).then(response => response.json());
   assert.equal(single.results[0].entries[0].meanings[0].zh, '猫的测试释义');
+  assert.equal(single.results[0].pos, '名词');
+  assert.equal(single.results[0].entries[0].meanings[0].pos, '名词');
   const batch = await post(origin, '/api/ja', { words: ['neko', '食べる', 'unknown phrase zxwq', 'neko'] });
   const results = (await batch.json()).results;
+  assert.equal(results[0].pos, '名词');
+  assert.match(results[1].entries[0].meanings[0].pos, /动词/);
+  assert.equal(results[2].pos, '');
   assert.deepEqual(results.map(row => row.query), ['neko', '食べる', 'unknown phrase zxwq', 'neko']);
   assert.deepEqual(results.map(row => row.status), ['ok', 'ok', 'not_found', 'ok']);
   assert.equal((await post(origin, '/api/ja', { words: Array(26).fill('猫') })).status, 400);
