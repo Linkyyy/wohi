@@ -60,12 +60,14 @@ npx wrangler d1 execute wohi --remote --file migrations/0001_wohi.sql
 
 ## 日语查询 API
 
+接口地址为 `https://wohi.applicat.cloud/api/ja`。
+
 `GET /api/ja?word=猫` 查一个词。批量查询使用 `POST /api/ja`，请求体为 `{"words":["猫","食べる","neko"]}`，一次最多 25 个词。接口允许浏览器跨域访问，无需登录。它查找本地词库及已有缓存。
 
 单查和批量查询均返回词性。`results[].pos` 为首个匹配词条的词性，`entries[].pos` 为各词条的词性，`meanings[].pos` 优先使用义项自己的词性，缺失时沿用词条词性。多个词性用 ` / ` 分隔，未知或未命中时返回空字符串。
 
 ```js
-const response = await fetch('https://woji-iota.vercel.app/api/ja', {
+const response = await fetch('https://wohi.applicat.cloud/api/ja', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ words: ['猫', '食べる', '木漏れ日'] })
