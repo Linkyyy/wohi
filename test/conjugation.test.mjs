@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { conjugate } from '../public/conjugation.js';
-import { renderEntry } from '../public/ui.js';
+import { renderEntry, renderVerbDialog } from '../public/ui.js';
 
 function verb(word, reading, pos) {
   return { language: 'ja', word, readings: [reading], pos, meanings: [{ zh: '动词' }], origin: 'local' };
@@ -36,23 +36,38 @@ test('godan sound changes, irregular stems and kana follow the dictionary form',
   assert.ok(conjugate(verb('する', 'する', 'サ变动词')).some(form => form.word === 'できる'));
 });
 
-test('entry displays clickable forms and speech controls only for verbs, with separate reading classes', () => {
+test('verb entries open their forms in a separate dialog with pronunciation and match highlighting', () => {
   const eat = verb('食べる', 'たべる', '一段动词（他动词）');
   const forms = conjugate(eat);
   const inflection = forms.find(form => form.word === '食べました');
   assert.equal(inflection.reading, 'たべました');
   assert.ok(forms.some(form => form.word === '食べさせられる'));
-  const html = renderEntry({ ...eat, inflection }, 'local', false);
-  assert.match(html, /<details class="conjugations">[\s\S]*<summary>.*变型/);
-  assert.match(html, /class="matched-form"[\s\S]*data-speech="たべました"/);
+  const matched = { ...eat, inflection };
+  const html = renderEntry(matched, 'local', false);
+  assert.match(html, /<button[^>]*aria-haspopup="dialog"[^>]*aria-controls="verb-dialog"[^>]*>.*变型/);
+  assert.match(html, /class="form-match".*食べました/);
+  assert.doesNotMatch(html, /class="form-list"|<details/);
+  const dialog = renderVerbDialog(matched);
+  assert.match(dialog, /id="verb-heading".*食べる.*动词变形/);
+  assert.match(dialog, /method="dialog".*关闭变形表/);
+  assert.match(dialog, /class="matched-form"[\s\S]*data-speech="たべました"/);
+  assert.equal(dialog.match(/<dt>/g).length, forms.length);
+  assert.doesNotMatch(dialog, /id="verb-reading"/);
+  const noun = { ...verb('人', 'ひと', '名词'), meanings: [{ reading: 'ひと', zh: '人' }] };
+  assert.deepEqual(conjugate(noun), []);
+  assert.doesNotMatch(renderEntry(noun, 'local', false), /verb-dialog|forms-toggle/);
+});
+
+test('multi-reading verbs keep the correct forms and audio for each selectable reading', () => {
   const stay = {
     ...verb('居る', 'いる', '一段动词 / 五段动词'), readings: ['いる', 'おる'],
     meanings: [{ reading: 'いる', pos: '一段动词', zh: '在' }, { reading: 'おる', pos: '五段动词', zh: '在（自谦）' }]
   };
   assert.ok(conjugate(stay, 'いる').some(form => form.reading === 'いました'));
   assert.ok(conjugate(stay, 'おる').some(form => form.reading === 'おりました'));
-  assert.match(renderEntry(stay, 'local', false), /id="verb-reading"/);
-  const noun = { ...verb('人', 'ひと', '名词'), meanings: [{ reading: 'ひと', zh: '人' }] };
-  assert.deepEqual(conjugate(noun), []);
-  assert.doesNotMatch(renderEntry(noun, 'local', false), /class="conjugations"/);
+  const dialog = renderVerbDialog(stay);
+  assert.match(dialog, /id="verb-reading".*<option>いる<\/option><option>おる<\/option>/);
+  const [first, second] = dialog.split('<dl class="form-list"').slice(1);
+  assert.match(first, /^>[\s\S]*data-speech="いました"/);
+  assert.match(second, /^ hidden>[\s\S]*data-speech="おりました"/);
 });

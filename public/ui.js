@@ -1,4 +1,4 @@
-import { conjugate } from './conjugation.js';
+import { conjugate, verbPattern } from './conjugation.js';
 import { hasChinese } from './examples.js';
 
 const icons = {
@@ -8,6 +8,7 @@ const icons = {
   'arrow-left': '<path d="M20 12H5m6 6-6-6 6-6"/>',
   chevron: '<path d="m9 6 6 6-6 6"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
+  table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14.5h18M10 9v11"/>',
   bookmark: '<path d="M6 5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4-6 4z"/>',
   settings: '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5" fill="var(--surface)"/><circle cx="15" cy="17" r="2.5" fill="var(--surface)"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
@@ -104,28 +105,42 @@ function playJapanese(reading) {
   return iconButton('speak', '朗读 ' + text, 'speaker', `data-language="ja" data-speech="${text}"`);
 }
 
-function verbForms(entry) {
-  const readings = [...new Set([entry.readings?.[0], ...entry.meanings.map(item => item.reading).filter(Boolean)])];
-  const tables = readings.map(reading => ({ reading, forms: conjugate(entry, reading) }))
-    .filter(table => table.forms.length);
-  if (!tables.length) return '';
+function verbReadings(entry) {
+  const readings = [entry.readings?.[0] || entry.word, ...entry.meanings.map(item => item.reading).filter(Boolean)];
+  return [...new Set(readings)].filter(reading => verbPattern(entry, reading));
+}
+
+function verbButton(entry) {
+  if (!verbReadings(entry).length) return '';
   const match = entry.inflection;
-  return `<details class="conjugations">
-    <summary><span class="forms-toggle">变型${icon('down')}</span>
-      ${match ? `<span class="form-match"><strong lang="ja">${escapeHtml(match.word)}</strong> · ${escapeHtml(match.label)}</span>` : ''}
-    </summary>
-    ${tables.length > 1 ? `<label class="candidate-picker">按读音变型
-      <span class="select-wrap"><select id="verb-reading" lang="ja">${tables.map(({ reading }) =>
-        `<option>${escapeHtml(reading)}</option>`).join('')}</select>${icon('down')}</span>
-    </label>` : ''}
-    ${tables.map(({ forms }, index) => `<dl class="form-list"${index ? ' hidden' : ''}>
-      ${forms.map(form => `<div${form.reading === match?.reading ? ' class="matched-form"' : ''}>
+  return `<div class="conjugations">
+    <button class="forms-toggle" type="button" data-action="verb-forms" aria-haspopup="dialog" aria-controls="verb-dialog">${icon('table')}变型</button>
+    ${match ? `<span class="form-match"><strong lang="ja">${escapeHtml(match.word)}</strong> · ${escapeHtml(match.label)}</span>` : ''}
+  </div>`;
+}
+
+export function renderVerbDialog(entry) {
+  const readings = verbReadings(entry);
+  return `<header class="dialog-header">
+    <div class="verb-title">
+      <h2 id="verb-heading"><span lang="ja">${escapeHtml(entry.word)}</span>动词变形</h2>
+      ${readings.length > 1 ? `<label class="candidate-picker">读音
+        <span class="select-wrap"><select id="verb-reading" lang="ja">${readings.map(reading =>
+          `<option>${escapeHtml(reading)}</option>`).join('')}</select>${icon('down')}</span>
+      </label>` : ''}
+    </div>
+    <form method="dialog"><button class="icon-button" type="submit" aria-label="关闭变形表" autofocus>${icon('close')}</button></form>
+  </header>
+  <p class="verb-error" role="status"></p>
+  <div class="forms-scroll" tabindex="0" role="region" aria-label="变形列表">
+    ${readings.map((reading, index) => `<dl class="form-list"${index ? ' hidden' : ''}>
+      ${conjugate(entry, reading).map(form => `<div${form.reading === entry.inflection?.reading ? ' class="matched-form"' : ''}>
         <dt>${form.label}</dt>
         <dd lang="ja"><span>${escapeHtml(form.word)}${form.word !== form.reading ? `<small>${escapeHtml(form.reading)}</small>` : ''}</span>
           ${playJapanese(form.reading)}</dd>
       </div>`).join('')}
     </dl>`).join('')}
-  </details>`;
+  </div>`;
 }
 
 function entryMeanings(entry, language) {
@@ -213,7 +228,7 @@ export function renderEntry(entry, source, saved) {
         ${levels.length ? `<span class="entry-badge" title="${japanese ? '日语能力考试备考词汇分级参考' : '来自 CEFR-J 和 Octanove 学习词表，按词头汇总'}">${japanese ? 'JLPT' : 'CEFR'} ${levels.join(' / ')} 参考</span>` : ''}
         ${sourceLabel(entry, source)}
       </div>
-      ${japanese ? verbForms(entry) : ''}
+      ${japanese ? verbButton(entry) : ''}
     </header>
     <div class="entry-content">
       ${entryMeanings(entry, language)}

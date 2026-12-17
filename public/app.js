@@ -5,7 +5,8 @@ import { connectFavoritesTransfer } from './favorites-transfer.js';
 import { connectPractice, practiceMenu } from './practice.js';
 import { connectSearchBox, searchBox, validatedQuery } from './search-box.js';
 import {
-  bookmarkButton, bookmarkLabel, dictionaryLanguage, DICTIONARIES, escapeHtml, homePath, icon, iconButton, renderEntry, resultPath
+  bookmarkButton, bookmarkLabel, dictionaryLanguage, DICTIONARIES, escapeHtml, homePath, icon, iconButton,
+  renderEntry, renderVerbDialog, resultPath
 } from './ui.js';
 
 const RECENT_KEYS = { en: 'lexicon.recent.v1', ja: 'woji.recent.ja.v1' };
@@ -14,6 +15,7 @@ const $ = id => document.getElementById(id);
 const app = $('app');
 const settings = $('settings-dialog');
 const libraryDialog = $('library-dialog');
+const verbDialog = $('verb-dialog');
 const accountDialog = $('account-dialog');
 const practiceDialog = $('practice-dialog');
 const transferDialog = $('transfer-dialog');
@@ -396,6 +398,7 @@ function renderRoute() {
   disconnectSearch?.();
   disconnectSearch = null;
   if (libraryDialog.open) libraryDialog.close();
+  if (verbDialog.open) verbDialog.close();
   if (settings.open) settings.close();
   if (accountDialog.open) accountDialog.close();
   if (practiceDialog.open) practiceDialog.close();
@@ -617,6 +620,65 @@ function speak(text, selectedLanguage, onError = toast) {
   speechSynthesis.speak(utterance);
 }
 
+function showVerbReading(index = 0) {
+  const viewport = verbDialog.querySelector('.forms-scroll');
+  viewport.querySelectorAll('.form-list').forEach((list, i) => { list.hidden = i !== index; });
+  const match = viewport.querySelector('.form-list:not([hidden]) .matched-form');
+  // Only scroll the list. The dictionary page should stay exactly where it was.
+  viewport.scrollTop = 0;
+  if (match && match.offsetTop + match.offsetHeight > viewport.clientHeight) {
+    viewport.scrollTop = match.offsetTop - (viewport.clientHeight - match.offsetHeight) / 2;
+  }
+}
+
+function openVerbDialog(button) {
+  const entry = activeEntry();
+  if (!entry) return;
+  verbDialog.innerHTML = renderVerbDialog(entry);
+  button.focus({ preventScroll: true });
+  verbDialog.showModal();
+  showVerbReading();
+}
+
+verbDialog.addEventListener('change', event => {
+  if (event.target.id === 'verb-reading') showVerbReading(event.target.selectedIndex);
+});
+
+// Older browsers do not support the dialog's native light dismissal.
+if (!('closedBy' in verbDialog)) {
+  verbDialog.addEventListener('click', event => {
+    if (event.target !== verbDialog) return;
+    const { left, top, right, bottom } = verbDialog.getBoundingClientRect();
+    if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) verbDialog.close();
+  });
+}
+
+// Drag only from the sheet header, leaving vertical swipes in the list for scrolling.
+let sheetDrag;
+verbDialog.addEventListener('pointerdown', event => {
+  if (!mobileLayout.matches || !event.isPrimary || event.button !== 0 ||
+    !event.target.closest('.dialog-header') || event.target.closest('button, label')) return;
+  sheetDrag = { id: event.pointerId, start: event.clientY };
+  verbDialog.setPointerCapture(event.pointerId);
+});
+verbDialog.addEventListener('pointermove', event => {
+  if (sheetDrag?.id !== event.pointerId) return;
+  verbDialog.style.translate = `0 ${Math.max(0, event.clientY - sheetDrag.start)}px`;
+});
+verbDialog.addEventListener('pointerup', event => {
+  if (sheetDrag?.id === event.pointerId && event.clientY - sheetDrag.start > 72) verbDialog.close();
+});
+function resetSheetDrag() {
+  sheetDrag = null;
+  verbDialog.style.translate = '';
+}
+verbDialog.addEventListener('lostpointercapture', resetSheetDrag);
+verbDialog.addEventListener('close', () => {
+  if (verbDialog.open) return;
+  resetSheetDrag();
+  verbDialog.replaceChildren();
+});
+
 async function shareEntry() {
   const entry = activeEntry();
   if (!entry) return;
@@ -635,12 +697,6 @@ app.addEventListener('change', event => {
   if (event.target.id === 'folder-select') {
     navigate(folderPath(event.target.value));
     $('folder-select').focus({ preventScroll: true });
-    return;
-  }
-  if (event.target.id === 'verb-reading') {
-    app.querySelectorAll('.form-list').forEach((list, index) => {
-      list.hidden = index !== event.target.selectedIndex;
-    });
     return;
   }
   if (event.target.id !== 'result-candidates' || !result) return;
@@ -673,7 +729,13 @@ document.addEventListener('click', async event => {
     case 'settings': openPalettePicker(); break;
     case 'bookmark': chooseFolders(); break;
     case 'share': shareEntry(); break;
-    case 'speak': speak(button.dataset.speech, button.dataset.language); break;
+    case 'verb-forms': openVerbDialog(button); break;
+    case 'speak': {
+      const error = button.closest('.verb-dialog')?.querySelector('.verb-error');
+      if (error) error.textContent = '';
+      speak(button.dataset.speech, button.dataset.language, error ? message => { error.textContent = message; } : toast);
+      break;
+    }
     case 'new-folder': showLibraryDialog({ kind: 'create' }); break;
     case 'practice':
       startPractice(button.dataset.mode, favorites.entries(folderId), favorites.snapshot().entries, favorites.folder(folderId).name);
@@ -732,7 +794,7 @@ document.addEventListener('keydown', event => {
     }
   }
   if (event.isComposing || settings.open || libraryDialog.open || accountDialog.open
-    || practiceDialog.open || transferDialog.open) return;
+    || practiceDialog.open || transferDialog.open || verbDialog.open) return;
   const shortcut = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k';
   const slash = event.key === '/' && !event.target.closest('input, textarea, select, [contenteditable]');
   if (!shortcut && !slash) return;
