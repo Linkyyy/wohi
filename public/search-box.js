@@ -80,7 +80,9 @@ export function connectSearchBox(container, { language, onLookup, onInvalid, onF
 
   function choose(candidate) {
     dismiss();
-    onLookup(candidate.word, candidate.id);
+    // Keep the matched reading and conjugated form when selecting a Japanese suggestion.
+    const query = language === 'ja' ? validatedQuery(input.value) : candidate.word;
+    onLookup(query || candidate.word, candidate.id);
   }
 
   function move(direction) {

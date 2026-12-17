@@ -477,6 +477,34 @@ body[data-page="home"] .main {
 .meaning + .meaning { margin-top: 7px; }
 .meaning-zh { display: flex; align-items: baseline; gap: 8px; font-size: 17px; font-weight: 550; overflow-wrap: anywhere; }
 .pos-tag { color: var(--accent); flex: none; font-size: 13px; font-weight: 650; }
+.sense-reading { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; color: var(--accent); font-weight: 650; }
+.sense-reading .icon-button, .form-list .icon-button {
+  flex: none; width: 32px; height: 32px; border-color: transparent; background: transparent; font-size: 16px;
+}
+.sense-reading .icon-button:hover, .form-list .icon-button:hover { background: var(--tint-strong); }
+.conjugations { margin-top: 14px; }
+.conjugations .candidate-picker { margin-top: 12px; font-size: 14px; }
+.conjugations summary { display: flex; align-items: center; gap: 10px; width: fit-content; cursor: pointer; list-style: none; }
+.conjugations summary::-webkit-details-marker { display: none; }
+.forms-toggle {
+  display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 36px; padding: 6px 12px;
+  border: 1px solid var(--control-line); border-radius: 8px; font-size: 14px; font-weight: 600; color: var(--accent);
+}
+.conjugations summary:hover .forms-toggle, .conjugations[open] .forms-toggle { background: var(--tint); }
+.conjugations[open] summary svg { transform: rotate(180deg); }
+.form-match { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.form-match strong { color: var(--ink); }
+.form-list {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr)); margin: 12px 0 0;
+  border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--line); gap: 1px;
+}
+.form-list > div { display: flex; gap: 8px; align-items: center; padding: 7px 8px 7px 12px; background: var(--surface); }
+.form-list dt { flex: 0 0 6em; font-size: 13px; color: var(--muted); }
+.form-list dd { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 4px; margin: 0; overflow-wrap: anywhere; }
+.form-list small { display: block; font-size: 12px; color: var(--quiet); }
+.form-list .matched-form { background: var(--tint); box-shadow: inset 3px 0 var(--accent); }
+.form-list .matched-form dt { color: var(--accent); font-weight: 650; }
+
 .meaning-original { margin-top: 5px; color: var(--muted); font-size: 16px; overflow-wrap: anywhere; }
 .english-list { padding-left: 19px; color: var(--muted); font-size: 16px; overflow-wrap: anywhere; }
 .english-list li + li { margin-top: 4px; }
@@ -798,11 +826,18 @@ body[data-page="home"] .main {
   .back-link svg { font-size: 20px; }
   .back-destination { display: none; }
   .back-mobile { display: inline; }
-  .results-page .results-dock { display: none; }
+  .results-page .results-search, .results-page:not([data-language="ja"]) .results-dock { display: none; }
+  .result-toolbar { margin-inline: 5px; }
+  .result-toolbar > span { display: none; }
+  .candidate-picker, .candidate-picker .select-wrap { flex: 1; min-width: 0; }
+  .candidate-picker select { width: 100%; min-height: 40px; }
   .mobile-bookmark {
     display: flex; position: fixed; z-index: 5; right: max(15px, env(safe-area-inset-right));
     bottom: max(14px, env(safe-area-inset-bottom)); border-radius: 999px;
     background: var(--surface); box-shadow: 0 4px 18px #00000026;
+  }
+  .results-page:has(.conjugations[open]) .mobile-bookmark {
+    position: absolute; top: calc(5px + env(safe-area-inset-top)); bottom: auto; box-shadow: none;
   }
   .mobile-bookmark .bookmark-button { justify-content: center; min-height: 50px; padding-inline: 13px; border-radius: inherit; font-size: 13px; }
   .mobile-bookmark .bookmark-button svg { font-size: 20px; }

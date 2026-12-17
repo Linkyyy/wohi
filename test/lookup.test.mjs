@@ -32,7 +32,9 @@ test('local dictionary supports words, inflections, phrases and Chinese lookup w
 
   for (const [query, headword] of [
     ['  ＨＥＬＬＯ  ', 'hello'], ['苹果', 'apple'], ['ran into', 'run into'],
-    ['break the ice', 'break the ice'], ['oxymoron', 'oxymoron']
+    ['break the ice', 'break the ice'], ['oxymoron', 'oxymoron'],
+    ['are', 'be'], ['WERE', 'be'], ['am', 'be'], ['is', 'be'], ['was', 'be'], ['been', 'be'],
+    ['bitten', 'bite'], ['learnt', 'learn'], ['dreamt', 'dream'], ['gotten', 'get'], ['saw', 'saw']
   ]) {
     const { status, data } = await search(app.url, query);
     assert.equal(status, 200);
@@ -92,6 +94,47 @@ test('Japanese lookup and suggestions support kana, romaji and Chinese independe
   assert.equal(verb.pos, '一段动词（他动词）');
   assert.deepEqual((await search(app.url, '木漏れ日', 'ja')).data.entries[0].levels, []);
 
+  for (const [query, word, reading] of [
+    ['食べました', '食べる', 'たべました'], ['走った', '走る', 'はしった'], ['書いて', '書く', 'かいて'],
+    ['タベマシタ', '食べる', 'たべました'], ['hashitta', '走る', 'はしった'], ['かいて', '書く', 'かいて'],
+    ['歩きませんでした', '歩く', 'あるきませんでした'], ['行った', '行く', 'いった'],
+    ['来なかった', '来る', 'こなかった'], ['勉強しました', '勉強', 'べんきょうしました'],
+    ['読みたい', '読む', 'よみたい'], ['ひらいて', '開く', 'ひらいて']
+  ]) {
+    const { data } = await search(app.url, query, 'ja');
+    assert.equal(data.entries[0].word, word, query);
+    assert.equal(data.entries[0].inflection.reading, reading, query);
+  }
+  const suggest = async q => {
+    const response = await fetch(app.url + '/api/suggestions?' + new URLSearchParams({ q, lang: 'ja' }));
+    return (await response.json()).entries;
+  };
+  assert.equal((await suggest('食べました'))[0].word, '食べる');
+  for (const query of ['はな', 'ﾊﾅ', 'hana']) {
+    const candidates = await suggest(query);
+    assert.deepEqual(candidates.slice(0, 2).map(entry => entry.word), ['花', '鼻']);
+    assert.equal(candidates.find(entry => entry.word === '端').reading, 'はな');
+    assert.match(candidates.find(entry => entry.word === '端').gloss, /开头/);
+  }
+  const hana = (await search(app.url, 'はな', 'ja')).data.entries;
+  assert.equal(hana[0].word, '花');
+  const end = hana.find(entry => entry.word === '端');
+  assert.equal(end.readings[0], 'はな');
+  assert.equal(end.romaji, 'hana');
+  assert.equal(end.meanings[0].reading, 'はな');
+  assert.equal((await search(app.url, '端', 'ja')).data.entries[0].readings[0], 'はし');
+  for (const [query, reading, pos] of [['ひと', 'ひと', '名词'], ['jin', 'じん', '后缀'], ['にん', 'にん', '量词']]) {
+    const person = (await search(app.url, query, 'ja')).data.entries[0];
+    assert.equal(person.word, '人');
+    assert.equal(person.meanings[0].reading, reading);
+    assert.equal(person.readings[0], reading);
+    assert.equal(person.pos, pos);
+  }
+  const person = (await search(app.url, '人', 'ja')).data.entries[0];
+  assert.deepEqual(person.readings, ['ひと', 'じん', 'にん']);
+  assert.match(person.meanings.find(item => item.reading === 'じん').zh, /国籍/);
+  assert.match(person.meanings.find(item => item.reading === 'にん').zh, /人数/);
+
   const candidates = await fetch(`${app.url}/api/suggestions?${new URLSearchParams({ q: 'たべ', lang: 'ja' })}`);
   assert.ok((await candidates.json()).entries.some(entry => entry.word === '食べる' && entry.reading === 'たべる'));
   const miss = await fetch(`${app.url}/api/suggestions?lang=ja&q=unknown+phrase+zxwq`);
@@ -115,10 +158,13 @@ test('search and favorites pages load directly, and suggestions do not generate 
     assert.equal(response.status, 200);
     assert.match(await response.text(), /<main id="app"/);
   }
-  for (const [q, word] of [['app', 'apple'], ['苹果', 'apple']]) {
+  const module = await fetch(app.url + '/conjugation.js');
+  assert.match(module.headers.get('content-type'), /javascript/);
+  for (const [q, word] of [['app', 'apple'], ['苹果', 'apple'], ['are', 'be'], ['were', 'be']]) {
     const response = await fetch(`${app.url}/api/suggestions?${new URLSearchParams({ q })}`);
     assert.equal(response.status, 200);
     const candidates = await response.json();
+    if (q === 'are' || q === 'were') assert.equal(candidates.entries[0].word, word);
     assert.ok(candidates.entries.some(entry => entry.word === word));
     assert.ok(candidates.entries.length <= 7);
   }

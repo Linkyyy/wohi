@@ -3,6 +3,9 @@ import { gunzipSync } from 'node:zlib';
 import { toHiragana } from 'wanakana';
 import { englishExample } from './examples.mjs';
 
+const irregular = new Map(Object.entries(JSON.parse(
+  readFileSync(new URL('../data/english-irregular.json', import.meta.url), 'utf8')
+)));
 const RESULT_LIMIT = 24;
 const SUGGESTION_LIMIT = 7;
 
@@ -19,13 +22,15 @@ export function normalizeQuery(text, language = 'en') {
 
 function index(item, corpus) {
   const word = normalizeQuery(item.word);
-  const forms = (item.forms ?? []).map(normalizeQuery);
+  const forms = [...new Set([...(item.forms ?? []), ...(irregular.get(word) ?? [])].map(normalizeQuery))];
   const aliases = (item.aliases ?? []).map(normalizeQuery);
   const glosses = item.meanings.map(meaning => normalizeQuery(meaning.zh));
   const terms = glosses.flatMap(gloss => gloss.split(/[，、；。;(),]/).map(term => term.trim()));
   const pos = [...new Set(item.meanings.map(meaning => meaning.pos).filter(Boolean))].join(' / ');
   return {
     word, forms, aliases, glosses, terms,
+    // Some ECDICT headwords start with an inflection pointer (e.g. “is”).
+    inflectionReference: /^[a-z]+的(?:单数第一人称|现在式第三人称|过去式|过去分词|现在分词|复数)(?:和过去分词)?$/.test(glosses[0]),
     entry: {
       id: 'local:' + word,
       language: 'en',
@@ -44,14 +49,14 @@ function index(item, corpus) {
 }
 
 function matchScore(row, key, inChinese, minPrefixLength) {
-  if (row.word === key) return 0;
+  if (row.word === key) return row.inflectionReference ? 2 : 0;
   if (row.aliases.includes(key) || row.forms.includes(key)) return 1;
   if (inChinese) {
-    if (row.terms.includes(key)) return 2;
-    if (row.glosses.some(gloss => gloss.startsWith(key))) return 3;
-    if (key.length > 1 && row.glosses.some(gloss => gloss.includes(key))) return 4;
+    if (row.terms.includes(key)) return 3;
+    if (row.glosses.some(gloss => gloss.startsWith(key))) return 4;
+    if (key.length > 1 && row.glosses.some(gloss => gloss.includes(key))) return 5;
   } else if (key.length >= minPrefixLength && row.word.startsWith(key)) {
-    return 2;
+    return 3;
   }
   return Infinity;
 }

@@ -1,3 +1,4 @@
+import { conjugate } from './conjugation.js';
 import { hasChinese } from './examples.js';
 
 const icons = {
@@ -98,10 +99,40 @@ export function bookmarkButton(saved) {
     aria-label="${saved ? '管理收藏' : '收藏词条'}">${bookmarkLabel(saved)}</button>`;
 }
 
+function playJapanese(reading) {
+  const text = escapeHtml(reading);
+  return iconButton('speak', '朗读 ' + text, 'speaker', `data-language="ja" data-speech="${text}"`);
+}
+
+function verbForms(entry) {
+  const readings = [...new Set([entry.readings?.[0], ...entry.meanings.map(item => item.reading).filter(Boolean)])];
+  const tables = readings.map(reading => ({ reading, forms: conjugate(entry, reading) }))
+    .filter(table => table.forms.length);
+  if (!tables.length) return '';
+  const match = entry.inflection;
+  return `<details class="conjugations">
+    <summary><span class="forms-toggle">变型${icon('down')}</span>
+      ${match ? `<span class="form-match"><strong lang="ja">${escapeHtml(match.word)}</strong> · ${escapeHtml(match.label)}</span>` : ''}
+    </summary>
+    ${tables.length > 1 ? `<label class="candidate-picker">按读音变型
+      <span class="select-wrap"><select id="verb-reading" lang="ja">${tables.map(({ reading }) =>
+        `<option>${escapeHtml(reading)}</option>`).join('')}</select>${icon('down')}</span>
+    </label>` : ''}
+    ${tables.map(({ forms }, index) => `<dl class="form-list"${index ? ' hidden' : ''}>
+      ${forms.map(form => `<div${form.reading === match?.reading ? ' class="matched-form"' : ''}>
+        <dt>${form.label}</dt>
+        <dd lang="ja"><span>${escapeHtml(form.word)}${form.word !== form.reading ? `<small>${escapeHtml(form.reading)}</small>` : ''}</span>
+          ${playJapanese(form.reading)}</dd>
+      </div>`).join('')}
+    </dl>`).join('')}
+  </details>`;
+}
+
 function entryMeanings(entry, language) {
   return `<section class="entry-section" aria-labelledby="meaning-heading">
     <h2 id="meaning-heading">释义</h2>
     <ol class="meaning-list">${entry.meanings.map(meaning => `<li class="meaning">
+      ${language === 'ja' && meaning.reading ? `<div class="sense-reading" lang="ja">${escapeHtml(meaning.reading)}${playJapanese(meaning.reading)}</div>` : ''}
       <div class="meaning-zh">${meaning.pos ? `<span class="pos-tag">${escapeHtml(Object.hasOwn(posLabels, meaning.pos) ? posLabels[meaning.pos] : meaning.pos)}</span>` : ''}<span>${escapeHtml(meaning.zh)}</span></div>
       ${meaning[language] ? `<p class="meaning-original" lang="${language}">${escapeHtml(meaning[language])}</p>` : ''}
     </li>`).join('')}</ol>
@@ -182,6 +213,7 @@ export function renderEntry(entry, source, saved) {
         ${levels.length ? `<span class="entry-badge" title="${japanese ? '日语能力考试备考词汇分级参考' : '来自 CEFR-J 和 Octanove 学习词表，按词头汇总'}">${japanese ? 'JLPT' : 'CEFR'} ${levels.join(' / ')} 参考</span>` : ''}
         ${sourceLabel(entry, source)}
       </div>
+      ${japanese ? verbForms(entry) : ''}
     </header>
     <div class="entry-content">
       ${entryMeanings(entry, language)}

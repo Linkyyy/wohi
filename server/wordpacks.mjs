@@ -32,7 +32,8 @@ function cleanEntry(item, language) {
     const zh = string(value?.zh, 6000);
     if (!zh) throw invalid('词条缺少中文释义。');
     const original = value[language] === undefined ? {} : { [language]: string(value[language], 6000) };
-    return { zh, ...original, ...(value.pos ? { pos: string(value.pos, 100) } : {}) };
+    const reading = language === 'ja' && value.reading ? { reading: string(value.reading, 160) } : {};
+    return { zh, ...original, ...reading, ...(value.pos ? { pos: string(value.pos, 100) } : {}) };
   });
   if (!meanings.length) throw invalid('词条缺少中文释义。');
   const optional = {

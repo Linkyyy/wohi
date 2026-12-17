@@ -102,8 +102,9 @@ def sense_details(senses, word, readings, written_in_kanji, words):
     return list(labels), list(relations), sorted(examples.values(), key=lambda row: len(row[0]))[:1]
 
 
-def load_readings(path, words, levels):
+def load_readings(path, words):
     readings = {}
+    common = {}
     with tarfile.open(path, "r:gz") as archive:
         with archive.extractfile(JMDICT_MEMBER) as source:
             entries = json.load(source)["words"]
@@ -120,6 +121,13 @@ def load_readings(path, words, levels):
                     continue
                 kana.sort(key=lambda item: not item["common"])
                 concrete_readings = list(dict.fromkeys(item["text"] for item in kana))
+                # The same spelling can occur in separate entries (人, ひと and じん).
+                # Keep frequency signals for every reading, independently of the
+                # default entry chosen for unaligned Chinese glosses.
+                if spelling["common"]:
+                    for item in kana:
+                        if item["common"]:
+                            common.setdefault(word, {})[kana_key(item["text"])] = None
                 rank = (spelling["common"], any(item["common"] for item in kana))
                 previous = readings.get(word)
                 if previous is None or rank > previous[0]:
@@ -132,10 +140,8 @@ def load_readings(path, words, levels):
                     for variant in dict.fromkeys(variants):
                         if variant != word and variant in words and len(relations) < 8:
                             relations.append((variant, "variant"))
-                    jlpt = sorted({f'N{item["level"]}' for item in levels.get(word, [])
-                                   if kana_key(item["reading"]) in keys and item["level"] in range(1, 6)}, reverse=True)
-                    readings[word] = (rank, concrete_readings, labels, relations[:8], examples, jlpt)
-    return readings
+                    readings[word] = (rank, concrete_readings, labels, relations[:8], examples)
+    return readings, common
 
 
 def main():
@@ -149,11 +155,15 @@ def main():
     words = load_glosses(args.glosses)
     verify(args.jlpt, JLPT_SHA256)
     levels = json.loads(args.jlpt.read_text(encoding="utf-8"))
-    readings = load_readings(args.jmdict, words, levels)
+    readings, common = load_readings(args.jmdict, words)
     rows = []
     for word, glosses in words.items():
-        _, kana, pos, relations, examples, jlpt = readings.get(word, (None, [], [], [], [], []))
-        rows.append([word, kana, list(glosses), pos, relations, examples, jlpt])
+        _, kana, pos, relations, examples = readings.get(word, (None, [], [], [], []))
+        jlpt = {}
+        for item in levels.get(word, []):
+            if item["level"] in range(1, 6):
+                jlpt.setdefault(kana_key(item["reading"]), []).append(f'N{item["level"]}')
+        rows.append([word, kana, list(glosses), pos, relations, examples, jlpt, list(common.get(word, {}))])
     OUTPUT.write_bytes(gzip.compress(json.dumps(rows, ensure_ascii=False, separators=(",", ":")).encode(), mtime=0))
     print(f"Imported {len(rows):,} entries with {len(readings):,} JMdict reading matches.")
 

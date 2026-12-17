@@ -247,7 +247,7 @@ function displayResults() {
     const showCount = result.total > result.entries.length ? `显示前 ${result.entries.length} 个` : '';
     toolbar.innerHTML = `<span>共 ${result.total} 个词条${showCount ? ` · ${showCount}` : ''}</span>
       <label class="candidate-picker"><span>候选词</span>
-        <span class="select-wrap"><select id="result-candidates" aria-label="选择候选词">${result.entries.map(item => `<option value="${escapeHtml(item.id)}" ${item.id === entry.id ? 'selected' : ''}>${escapeHtml(item.word)}</option>`).join('')}</select>${icon('down')}</span>
+        <span class="select-wrap"><select id="result-candidates" aria-label="选择候选词">${result.entries.map(item => `<option value="${escapeHtml(item.id)}" ${item.id === entry.id ? 'selected' : ''}>${escapeHtml(item.word)}${item.readings?.[0] ? `（${escapeHtml(item.readings[0])}）` : ''}</option>`).join('')}</select>${icon('down')}</span>
       </label>`;
     region.innerHTML = renderEntry(entry, result.source, saved);
     document.title = `${entry.word} · Wohi`;
@@ -276,7 +276,7 @@ async function renderResults(url) {
   const selected = url.searchParams.get('entry');
   const fromFolder = url.searchParams.get('folder');
   document.title = query ? `${query} · Wohi` : '查询结果 · Wohi';
-  app.innerHTML = `<section class="results-page" aria-label="查询结果">
+  app.innerHTML = `<section class="results-page" data-language="${language}" aria-label="查询结果">
     <a class="back-link" href="${escapeHtml(fromFolder ? folderPath(fromFolder) : homePath(language))}" data-nav>
       ${icon('arrow-left')}<span class="back-destination">${fromFolder ? '生词本' : '首页'}</span><span class="back-mobile">返回</span>
     </a>
@@ -620,7 +620,8 @@ function speak(text, selectedLanguage, onError = toast) {
 async function shareEntry() {
   const entry = activeEntry();
   if (!entry) return;
-  const query = entry.origin === 'ai' ? entry.lookupQuery || result.query || entry.word : entry.word;
+  const query = entry.origin === 'ai' || entry.language === 'ja'
+    ? entry.lookupQuery || result.query || entry.word : entry.word;
   try {
     const path = resultPath(query, { entryId: entry.id, language: dictionaryLanguage(entry.language) });
     await navigator.clipboard.writeText(new URL(path, location.href).href);
@@ -634,6 +635,12 @@ app.addEventListener('change', event => {
   if (event.target.id === 'folder-select') {
     navigate(folderPath(event.target.value));
     $('folder-select').focus({ preventScroll: true });
+    return;
+  }
+  if (event.target.id === 'verb-reading') {
+    app.querySelectorAll('.form-list').forEach((list, index) => {
+      list.hidden = index !== event.target.selectedIndex;
+    });
     return;
   }
   if (event.target.id !== 'result-candidates' || !result) return;

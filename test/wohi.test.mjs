@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { gunzipSync } from 'node:zlib';
+import { toHiragana } from 'wanakana';
 import { openD1 } from '../server/d1.mjs';
 import { createApp } from '../server/index.mjs';
 import { makeWordpack } from '../server/wordpacks.mjs';
@@ -103,11 +104,28 @@ test('an administrator can round-trip a dictionary; public API serves ordered si
   const data = JSON.parse(gunzipSync(Buffer.from(file)));
   assert.equal(data.entries.length, 38567);
   assert.equal(data.entries[0].meanings[0].zh, '猫的测试释义');
+  const exportedByWord = new Map(data.entries.map(entry => [entry.word, entry]));
+  const source = JSON.parse(gunzipSync(readFileSync(new URL('../data/japanese.json.gz', import.meta.url))));
+  for (const [word, , , , , , , common] of source) {
+    if (!common.length) continue;
+    const entry = exportedByWord.get(word);
+    const readings = entry.readings.map(value => toHiragana(value.normalize('NFKC'), {
+      passRomaji: true, convertLongVowelMark: false
+    }));
+    for (const kana of common) assert.ok(readings.includes(kana), word + ' / ' + kana);
+  }
   const examples = data.entries.flatMap(entry => entry.examples);
   assert.ok(examples.length >= 19504);
   assert.ok(examples.every(item => item.ja && /\p{Script=Han}/u.test(item.zh) && !item.en));
   const roundTrip = await post(origin, path, { encoded: Buffer.from(file).toString('base64') }, admin);
   assert.equal(roundTrip.status, 200, await roundTrip.clone().text());
+
+  const restoredBatch = await post(origin, '/api/ja', { words: ['食べました', '走った', '書いて', '人', 'はな'] });
+  const restoredEntries = (await restoredBatch.json()).results.map(result => result.entries[0]);
+  assert.deepEqual(restoredEntries.map(entry => entry.word), ['食べる', '走る', '書く', '人', '花']);
+  assert.equal(restoredEntries[0].inflection.reading, 'たべました');
+  assert.deepEqual(restoredEntries[3].meanings.map(item => item.reading), ['ひと', 'じん', 'にん']);
+  assert.equal(restoredEntries[3].meanings[2].pos, '量词');
 
   const preflight = await fetch(origin + '/api/ja', { method: 'OPTIONS', headers: { Origin: 'https://example.org' } });
   assert.equal(preflight.status, 204);

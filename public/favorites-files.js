@@ -35,6 +35,7 @@ function savedEntry(raw, fallback) {
     .filter(item => typeof item?.zh === 'string' && item.zh.trim())
     .map(item => ({
       zh: item.zh.trim(),
+      ...(language === 'ja' && typeof item.reading === 'string' ? { reading: item.reading.slice(0, 160) } : {}),
       ...(typeof item.pos === 'string' ? { pos: item.pos.slice(0, 80) } : {}),
       ...(typeof item[language] === 'string' ? { [language]: item[language].slice(0, 6000) } : {})
     }));

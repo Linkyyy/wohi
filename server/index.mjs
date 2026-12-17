@@ -23,6 +23,7 @@ const ASSETS = new Map([
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/theme.js', ['theme.js', 'text/javascript; charset=utf-8']],
   ['/examples.js', ['examples.js', 'text/javascript; charset=utf-8']],
+  ['/conjugation.js', ['conjugation.js', 'text/javascript; charset=utf-8']],
   ['/assets/tatoeba-zh.json', ['assets/tatoeba-zh.json', 'application/json; charset=utf-8']],
   ['/assets/wordnet-zh.json', ['assets/wordnet-zh.json', 'application/json; charset=utf-8']],
   ['/ui.js', ['ui.js', 'text/javascript; charset=utf-8']],
