@@ -47,7 +47,7 @@ test('local dictionary supports words, inflections, phrases and Chinese lookup w
   assert.ok(happy.related.some(item => item.type === 'antonym' && item.word === 'unhappy'));
   const advanced = (await search(app.url, 'inscrutable')).data.entries[0];
   assert.deepEqual(advanced.levels, ['C2']);
-  assert.ok(advanced.examples.some(example => example.source === 'wordnet' && example.en));
+  assert.ok(advanced.examples.some(example => example.source === 'wordnet' && example.en && example.zh));
   assert.equal((await search(app.url, 'rare moonlit garden expression zz')).data.status, 'not_found');
   assert.equal((await search(app.url, '   ')).status, 400);
 });
@@ -83,7 +83,11 @@ test('Japanese lookup and suggestions support kana, romaji and Chinese independe
   assert.deepEqual(rich.levels, ['N5']);
   assert.ok(rich.related.some(item => item.word === '低い' && item.type === 'antonym'));
   assert.ok(rich.examples.some(item => item.zh?.includes('高')));
-  assert.ok(rich.examples.some(item => item.source === 'tatoeba' && item.en));
+  const fuji = rich.examples.find(item => item.source === 'tatoeba');
+  assert.equal(fuji.ja, '富士山は日本で一番高い山です。');
+  assert.equal(fuji.zh, '富士山是日本最高的山。');
+  assert.equal(fuji.sourceId, '84930');
+  assert.ok(rich.examples.every(item => item.zh && !item.en));
   const verb = (await search(app.url, '食べる', 'ja')).data.entries[0];
   assert.equal(verb.pos, '一段动词（他动词）');
   assert.deepEqual((await search(app.url, '木漏れ日', 'ja')).data.entries[0].levels, []);
@@ -146,7 +150,10 @@ test('DeepSeek runs only for misses, persists successful responses and retries u
       word: '木陰語',
       reading: 'こかげご',
       meanings: [{ pos: '名词', zh: '测试用日语词条。', ja: '試験用の言葉。' }],
-      examples: [{ ja: '試験用の例文です。', zh: '测试用例句。' }],
+      examples: [
+        { ja: '試験用の例文です。', zh: '测试用例句。' },
+        { ja: '誤訳です。', zh: 'An English translation.' }
+      ],
       related: ['木陰']
     } : {
       found: true,
@@ -187,7 +194,7 @@ test('DeepSeek runs only for misses, persists successful responses and retries u
   assert.equal(japanese.data.entries[0].id, 'ai:ja:木陰語');
   assert.equal(japanese.data.entries[0].reading, 'こかげご');
   assert.equal(japanese.data.entries[0].meanings[0].ja, '試験用の言葉。');
-  assert.equal(japanese.data.entries[0].examples[0].ja, '試験用の例文です。');
+  assert.deepEqual(japanese.data.entries[0].examples, [{ ja: '試験用の例文です。', zh: '测试用例句。' }]);
   assert.equal((await search(app.url, query, 'ja')).data.source, 'cache');
   assert.equal((await search(app.url, query)).data.entries[0].word, first.data.entries[0].word);
 

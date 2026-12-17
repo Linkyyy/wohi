@@ -66,6 +66,12 @@ npx wrangler d1 execute wohi --remote --file migrations/0001_wohi.sql
 
 单查和批量查询均返回词性。`results[].pos` 为首个匹配词条的词性，`entries[].pos` 为各词条的词性，`meanings[].pos` 优先使用义项自己的词性，缺失时沿用词条词性。多个词性用 ` / ` 分隔，未知或未命中时返回空字符串。
 
+日语例句使用 `entries[].examples[].ja` 和 `entries[].examples[].zh`，不再用 `en` 提供译文。没有可用的双语例句时返回空数组。来自 Tatoeba 的例句保留 `source` 和 `sourceId`。其中一条示例如下。
+
+```json
+{"ja":"富士山は日本で一番高い山です。","zh":"富士山是日本最高的山。","source":"tatoeba","sourceId":"84930"}
+```
+
 ```js
 const response = await fetch('https://wohi.applicat.cloud/api/ja', {
   method: 'POST',
@@ -110,7 +116,7 @@ for (const { query, status, pos, entries } of results) {
 
 内置词库包含 30,000 条从 ECDICT 按语料词频选取的记录，以及附有双语例句的自制词条。扣除重合记录后共 30,009 条。本地释义不需要联网，音标和英文释义以来源词条的收录情况为准。[ECDICT](https://github.com/skywind3000/ECDICT) · [MIT 许可](data/LICENSE-ECDICT)
 
-英汉词条会补充 Open English WordNet 的词性、用法例句、近义词和反义词，以及 CEFR-J 和 Octanove 的 A1–C2 参考等级。等级按词头汇总，适用等级会随词义和用法变化。收藏 JSON 可保留例句、等级及关联类型。管理后台的词库包保存自带字段，查询时会从站内公共资料补充参考信息。[英语数据来源和重建说明](data/SOURCES-English.md)
+内置例句配有简体中文译文，其中部分由离线机器翻译生成，可能存在误译。英汉词条会补充 Open English WordNet 的词性、用法例句、近义词和反义词，以及 CEFR-J 和 Octanove 的 A1–C2 参考等级。等级按词头汇总，适用等级会随词义和用法变化。收藏 JSON 可保留例句、等级及关联类型。管理后台的词库包保存自带字段，查询时会从站内公共资料补充参考信息。[英语数据来源和重建说明](data/SOURCES-English.md)
 
 自制词条保存在 [data/featured.json](data/featured.json)。如需重建 ECDICT 子集，下载固定版本的 CSV 后运行以下命令。脚本会核对文件校验和。
 
@@ -121,7 +127,7 @@ curl --fail --location \
 python3 scripts/import-ecdict.py /tmp/lexicon-ecdict.csv
 ```
 
-日汉词库共 38,567 个词条，使用 zh-ja-dict 的中文译词与 JMdict 的假名、词性、关联词和例句。例句保留原有译文，有中文时优先显示中文。JLPT 等级来自 Tanos 社区词表，按词头和读音匹配，仅供备考参考。导入脚本排除了上游标记为存疑和没有译词的记录。新增的常用词示例单独保存在 [data/japanese-featured.json](data/japanese-featured.json)。[日语数据来源和许可](data/SOURCES-Japanese.md)
+日汉词库共 38,567 个词条，使用 zh-ja-dict 的中文译词与 JMdict 的假名、词性、关联词和例句。内置例句显示日语原文和简体中文译文。部分中文译文由离线机器翻译生成，可能存在误译。JLPT 等级来自 Tanos 社区词表，按词头和读音匹配，仅供备考参考。导入脚本排除了上游标记为存疑和没有译词的记录。新增的常用词示例单独保存在 [data/japanese-featured.json](data/japanese-featured.json)。[日语数据来源和许可](data/SOURCES-Japanese.md)
 
 重建日汉数据时，下载下方固定版本的数据，再运行导入脚本。脚本会核对校验和。
 

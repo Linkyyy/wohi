@@ -84,7 +84,13 @@ test('an administrator can round-trip a dictionary; public API serves ordered si
   const adminPassword = 'test-admin-password';
   const origin = await start(t, { adminPassword });
   const path = '/api/admin-dictionary';
-  const pack = makeWordpack('ja', [{ word: '猫', readings: ['ねこ'], meanings: [{ zh: '猫的测试释义' }] }]);
+  const pack = makeWordpack('ja', [{
+    word: '猫', readings: ['ねこ'], meanings: [{ zh: '猫的测试释义' }],
+    examples: [
+      { ja: 'あなたのサイトは、猫に興味のある人達にとって魅力的です。', en: 'Your site appeals to people who are interested in cats.', source: 'tatoeba', sourceId: '233527' },
+      { ja: '猫です。', zh: '这是猫。', en: 'A cat.' }
+    ]
+  }]);
   const encoded = pack.toString('base64');
   assert.equal((await post(origin, path, { encoded })).status, 401);
   const admin = cookie(await post(origin, '/api/admin-session', { password: adminPassword }));
@@ -97,6 +103,9 @@ test('an administrator can round-trip a dictionary; public API serves ordered si
   const data = JSON.parse(gunzipSync(Buffer.from(file)));
   assert.equal(data.entries.length, 38567);
   assert.equal(data.entries[0].meanings[0].zh, '猫的测试释义');
+  const examples = data.entries.flatMap(entry => entry.examples);
+  assert.ok(examples.length >= 19504);
+  assert.ok(examples.every(item => item.ja && /\p{Script=Han}/u.test(item.zh) && !item.en));
   const roundTrip = await post(origin, path, { encoded: Buffer.from(file).toString('base64') }, admin);
   assert.equal(roundTrip.status, 200, await roundTrip.clone().text());
 
@@ -106,10 +115,19 @@ test('an administrator can round-trip a dictionary; public API serves ordered si
   const single = await fetch(origin + '/api/ja?' + new URLSearchParams({ word: '猫' })).then(response => response.json());
   assert.equal(single.results[0].entries[0].meanings[0].zh, '猫的测试释义');
   assert.equal(single.results[0].pos, '名词');
+  const restored = single.results[0].entries[0].examples;
+  const legacy = restored.find(item => item.sourceId === '233527');
+  const custom = restored.find(item => item.ja === '猫です。');
+  assert.equal(legacy.zh, '你的网站对喜欢猫的人很有吸引力。');
+  assert.equal(legacy.en, undefined);
+  assert.deepEqual(custom, { ja: '猫です。', zh: '这是猫。' });
   assert.equal(single.results[0].entries[0].meanings[0].pos, '名词');
   const batch = await post(origin, '/api/ja', { words: ['neko', '食べる', 'unknown phrase zxwq', 'neko'] });
   const results = (await batch.json()).results;
   assert.equal(results[0].pos, '名词');
+  assert.ok(results[1].entries[0].examples.some(item => item.zh === '我们吃午饭吧。'));
+  assert.ok(results.flatMap(row => row.entries).every(entry =>
+    entry.examples.every(item => item.ja && item.zh && !item.en)));
   assert.match(results[1].entries[0].meanings[0].pos, /动词/);
   assert.equal(results[2].pos, '');
   assert.deepEqual(results.map(row => row.query), ['neko', '食べる', 'unknown phrase zxwq', 'neko']);

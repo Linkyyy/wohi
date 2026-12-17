@@ -1,8 +1,14 @@
+import { englishExample, japaneseExample } from './examples.mjs';
+import { hasChinese } from '../public/examples.js';
 import { loadDictionary, normalizeQuery } from './dictionary.mjs';
 import { LookupError } from './deepseek.mjs';
 import { loadJapaneseDictionary } from './japanese-dictionary.mjs';
 
 function aiResult(entry, source) {
+  if (entry?.examples) {
+    const translate = entry.language === 'ja' ? japaneseExample : englishExample;
+    entry = { ...entry, examples: entry.examples.map(translate).filter(hasChinese) };
+  }
   const entries = entry ? [entry] : [];
   return { entries, total: entries.length, status: entry ? 'ok' : 'not_found', source };
 }

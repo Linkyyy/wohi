@@ -19,3 +19,7 @@ curl -fL "$profile/octanove-vocabulary-profile-c1c2-1.0.csv" -o /tmp/octanove-vo
 python3 scripts/import-english-study.py \
   /tmp/wohi-wordnet.xml.gz /tmp/cefrj-vocabulary-profile-1.5.csv /tmp/octanove-vocabulary-profile-c1c2-1.0.csv
 ```
+
+## 例句的中文译文
+
+[`wordnet-zh.json`](../public/assets/wordnet-zh.json) 按英语原句存放简体中文译文。译文基于 Open English WordNet 原句，使用 [OPUS-MT en-zh](https://huggingface.co/Helsinki-NLP/opus-mt-en-zh) 离线翻译并对部分句子进行校订，可能存在误译。原句及译文的署名与许可见 [WordNet 许可](LICENSE-WordNet)。重建或更新词库时，请为新增的原句补充译文，并运行 `node --test test/examples.test.mjs` 检查覆盖情况。

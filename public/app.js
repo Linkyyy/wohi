@@ -1,3 +1,4 @@
+import { hasChinese, restoreExamples } from './examples.js';
 import { connectAccount } from './account.js';
 import { createFavorites, DEFAULT_FOLDER, FAVORITES_KEY } from './favorites.js';
 import { connectFavoritesTransfer } from './favorites-transfer.js';
@@ -300,6 +301,15 @@ async function renderResults(url) {
     source: snapshot ? 'saved' : null
   };
   displayResults();
+  if (snapshot?.examples?.some(example => !hasChinese(example))) {
+    const savedResult = result;
+    const examples = await restoreExamples(snapshot.examples, dictionaryLanguage(snapshot.language));
+    if (result !== savedResult) return;
+    if (examples !== snapshot.examples) {
+      result.entries = [{ ...snapshot, examples }];
+      displayResults();
+    }
+  }
   if (snapshot || !query) {
     $('entry-region').setAttribute('aria-busy', 'false');
     return;

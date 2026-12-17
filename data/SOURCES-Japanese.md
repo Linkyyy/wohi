@@ -13,3 +13,7 @@
 - 日英例句来自 JMdict Examples 中链接的 Tatoeba 例句。保留上游句子 ID 和原文，单条例句的贡献者及许可见链接中的来源页。[JMdict Examples](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project) · [Tatoeba 许可说明](https://tatoeba.org/en/terms_of_use)
 - JLPT 备考等级来自 Jonathan Waller 的 Tanos 社区词表（Creative Commons Attribution），使用 Bluskyo 整理的定版 JSON。仅匹配同词头且读音一致的记录，保留匹配到的等级。[Tanos JLPT 词表](https://www.tanos.co.uk/jlpt/) · [固定数据版本](https://github.com/Bluskyo/JLPT_Vocabulary/tree/4358f932937ad0232194a36e9f4f875094910c6b)
 - `japanese-study.json` 提供 Wohi 编写的常用词中日例句与关联词，遵循 CC BY-SA 4.0。
+
+## 例句的中文译文
+
+[`tatoeba-zh.json`](../public/assets/tatoeba-zh.json) 按日语原句存放简体中文译文。译文基于 JMdict Examples 所附的 Tatoeba 英文对译，使用 [OPUS-MT en-zh](https://huggingface.co/Helsinki-NLP/opus-mt-en-zh) 离线翻译并对部分句子进行校订，可能存在误译。译文作为日汉数据集的一部分按 CC BY-SA 4.0 发布。重建或更新词库时，请为新增的原句补充译文，并运行 `node --test test/examples.test.mjs` 检查覆盖情况。

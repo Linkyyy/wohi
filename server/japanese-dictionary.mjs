@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { toRomaji } from 'wanakana';
+import { japaneseExample } from './examples.mjs';
+import { hasChinese } from '../public/examples.js';
 import { normalizeQuery } from './dictionary.mjs';
 
 const japaneseKey = value => normalizeQuery(value, 'ja');
@@ -72,12 +74,17 @@ export function loadJapaneseDictionary(custom = []) {
     normalizeQuery(word),
     { word, readings, glosses, pos: parts.join(' / '), levels,
       related: relations.map(([word, type]) => ({ word, type })),
-      examples: examples.map(([ja, en, id]) => ({ ja, en, source: 'tatoeba', sourceId: id })) }
+      examples: examples.map(([ja, , id]) => japaneseExample({ ja, source: 'tatoeba', sourceId: id })) }
   ]));
   function addSupplement(item, corpus) {
     const base = metadata.get(normalizeQuery(item.word));
     const note = study[item.word];
-    const examples = [...(note?.examples ?? []), ...(item.examples ?? []), ...(base?.examples ?? [])];
+    const supplied = (item.examples ?? []).map(example => {
+      const translated = japaneseExample(example);
+      // Keep unmatched custom originals in the administrator's export.
+      return translated.zh ? translated : example;
+    });
+    const examples = [...(note?.examples ?? []), ...supplied, ...(base?.examples ?? [])];
     const relations = [...(note?.related ?? []), ...(item.related ?? []), ...(base?.related ?? [])].map(value =>
       typeof value === 'string' ? { word: value } : value);
     const typed = new Set(relations.filter(value => value.type).map(value => value.word));
@@ -126,6 +133,7 @@ export function loadJapaneseDictionary(custom = []) {
       const results = matches(query);
       const entries = results.slice(0, 24).map(({ entry }) => ({
         ...entry,
+        examples: entry.examples.filter(hasChinese),
         related: entry.related.map(item => {
           const other = byWord.get(normalizeQuery(item.word));
           return other ? { ...item, word: other.word, zh: other.meanings[0].zh } : item;

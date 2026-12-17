@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { toHiragana } from 'wanakana';
+import { englishExample } from './examples.mjs';
 
 const RESULT_LIMIT = 24;
 const SUGGESTION_LIMIT = 7;
@@ -34,7 +35,7 @@ function index(item, corpus) {
       levels: item.levels ?? [],
       meanings: item.meanings,
       english: item.english ?? [],
-      examples: item.examples ?? [],
+      examples: (item.examples ?? []).map(englishExample),
       related: (item.related ?? []).map(value => typeof value === 'string' ? { word: value } : value),
       origin: 'local',
       corpus
@@ -62,7 +63,7 @@ export function loadDictionary(custom = []) {
   const study = JSON.parse(readFileSync(new URL('../data/english-study.json', import.meta.url), 'utf8'));
   const supplemental = readFileSync(new URL('../data/english-study.json.gz', import.meta.url));
   const metadata = new Map(JSON.parse(gunzipSync(supplemental).toString('utf8')).map(([word, pos, examples, related, levels]) => [
-    word, { pos, examples: examples.map(en => ({ en, source: 'wordnet' })),
+    word, { pos, examples: examples.map(en => englishExample({ en, source: 'wordnet' })),
       related: related.map(([word, type]) => ({ word, type })), levels }
   ]));
   const rows = [];

@@ -1,3 +1,5 @@
+import { hasChinese } from './examples.js';
+
 const icons = {
   more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.2 4.2"/>',
@@ -116,13 +118,12 @@ function entryEnglish(entry) {
 
 function entryExamples(entry, language) {
   if (!entry.examples?.length) return '';
-  const bilingual = entry.examples.some(example => example.zh || language === 'ja' && example.en);
+  const bilingual = entry.examples.some(hasChinese);
   return `<section class="entry-section" aria-labelledby="examples-heading">
     <h2 id="examples-heading">${bilingual ? '双语例句' : '例句'}</h2>
     <ol class="example-list">${entry.examples.map(example => `<li class="example">
       <div><p class="example-original" lang="${language}">${escapeHtml(example[language])}</p>
-        ${example.zh ? `<p class="example-zh">${escapeHtml(example.zh)}</p>`
-          : language === 'ja' && example.en ? `<p class="example-zh" lang="en">${escapeHtml(example.en)}</p>` : ''}
+        ${hasChinese(example) ? `<p class="example-zh" lang="zh-CN">${escapeHtml(example.zh)}</p>` : ''}
         ${example.source === 'tatoeba' && /^\d{1,20}$/.test(example.sourceId ?? '')
           ? `<a class="example-source" href="https://tatoeba.org/en/sentences/show/${example.sourceId}" target="_blank" rel="noopener noreferrer">Tatoeba</a>` : ''}
         ${example.source === 'wordnet'
