@@ -18,3 +18,22 @@
 ## 例句的中文译文
 
 [`tatoeba-zh.json`](../public/assets/tatoeba-zh.json) 按日语原句存放简体中文译文。译文基于 JMdict Examples 所附的 Tatoeba 英文对译，使用 [OPUS-MT en-zh](https://huggingface.co/Helsinki-NLP/opus-mt-en-zh) 离线翻译并对部分句子进行校订，可能存在误译。译文作为日汉数据集的一部分按 CC BY-SA 4.0 发布。重建或更新词库时，请为新增的原句补充译文，并运行 `node --test test/examples.test.mjs` 检查覆盖情况。
+
+## 东京式音调
+
+[音调表](../public/assets/japanese-pitch.json) 和 [补充假名](japanese-readings.json) 随日汉数据集以 [CC BY-SA 4.0](LICENSE-Japanese) 发布。Wohi 为原先缺少读音的 48 个词头补充假名，按词头和读音匹配、校验并转换下列音调资料。总计覆盖 38,567 个词头、41,392 个读音。
+
+- [Kanjium](https://github.com/mifunetoshiro/kanjium) 的音调标注由 Uros O. 通过其免费数据库提供，许可为 CC BY-SA 4.0。匹配 29,662 个读音。
+- [UniDic](https://github.com/polm/unidic-lite) 由 The UniDic Consortium 提供。使用 unidic-lite 中的 UniDic 2.1.2 补充 3,372 个读音。[版权及许可](LICENSE-UniDic)
+- [Open JTalk](https://open-jtalk.sourceforge.net/) 的词典由日本奈良先端科学技术大学院大学提供。使用 [pyopenjtalk-plus](https://github.com/tsukumijima/pyopenjtalk-plus) 随附的词典补充 617 个读音。[版权及许可](LICENSE-OpenJTalk)
+- 其余 7,741 个读音由 Open JTalk 离线估算，统一标记为 `estimated`。程序核对读音和拍数，保留分段结果。罕见读法、复合词和短语的推测可能有误。
+
+重建时先更新日语基础词库，再从仓库根目录执行以下命令。生成脚本已在 Python 3.12 上验证，会校验三份词典的 SHA-256。网站运行时直接读取生成的 JSON。
+
+```sh
+python3.12 -m venv /tmp/wohi-pitch-venv
+/tmp/wohi-pitch-venv/bin/python -m pip install unidic-lite==1.0.8 pyopenjtalk-plus==0.4.1.post11
+curl -fL https://raw.githubusercontent.com/mifunetoshiro/kanjium/9ebca4589565c696e7c39e089e2e928ad65f678c/data/source_files/raw/accents.txt -o /tmp/wohi-accents.txt
+/tmp/wohi-pitch-venv/bin/python scripts/import-pitch.py /tmp/wohi-accents.txt
+node --test test/pitch.test.mjs
+```

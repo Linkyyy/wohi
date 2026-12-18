@@ -1,3 +1,4 @@
+import { readingLabel } from './pitch.js';
 import { DICTIONARIES, escapeHtml, icon } from './ui.js';
 
 export function validatedQuery(value) {
@@ -62,7 +63,7 @@ export function connectSearchBox(container, { language, onLookup, onInvalid, onF
         list.innerHTML = candidates.map((candidate, index) => `<li id="suggestion-${index}" role="option" data-index="${index}" aria-selected="false">
           <div class="suggestion-body">
             <p><strong lang="${language}">${escapeHtml(candidate.word)}</strong>
-              ${candidate.reading ? `<span class="suggestion-phonetic" lang="ja">${escapeHtml(candidate.reading)}</span>` : ''}
+              ${candidate.reading ? `<span class="suggestion-phonetic" lang="ja">${escapeHtml(readingLabel(candidate))}</span>` : ''}
               ${candidate.phonetic ? `<span class="suggestion-phonetic">/${escapeHtml(candidate.phonetic)}/</span>` : ''}
             </p>
             <p class="suggestion-gloss">${escapeHtml(candidate.gloss)}</p>

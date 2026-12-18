@@ -27,6 +27,7 @@ test('random 100 samples unique terms and listening choices stay in the answer l
 test('Excel, CSV, TSV and JSON exports import again with Chinese, Japanese and folder memberships', async () => {
   const cat = {
     ...word('猫', 'ja', '猫，家养动物', 'ねこ'),
+    pitchAccents: [{ reading: 'ねこ', positions: [1], source: 'kanjium' }],
     meanings: [{ reading: 'ねこ', pos: '名词', zh: '猫，家养动物' }],
     examples: [{ ja: '猫が好きです。', zh: '我喜欢猫。' }]
   };
@@ -57,6 +58,7 @@ test('Excel, CSV, TSV and JSON exports import again with Chinese, Japanese and f
     assert.equal(terms.find(item => item.word === '=literal').meanings[0].zh, '字符串 "范例"');
     if (format === 'json') {
       assert.deepEqual(terms.find(item => item.word === '猫').examples, cat.examples);
+      assert.deepEqual(terms.find(item => item.word === '猫').pitchAccents, cat.pitchAccents);
       assert.deepEqual(terms.find(item => item.word === '猫').meanings, cat.meanings);
       const restored = terms.find(item => item.word === '=literal');
       assert.deepEqual(restored.levels, english.levels);

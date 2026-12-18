@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { toHiragana, toRomaji } from 'wanakana';
+import pitchTable from '../public/assets/japanese-pitch.json' with { type: 'json' };
+import extraReadings from '../data/japanese-readings.json' with { type: 'json' };
+import { pitchFor } from '../public/pitch.js';
 import { japaneseExample } from './examples.mjs';
 import { hasChinese } from '../public/examples.js';
 import { conjugate, verbPattern } from '../public/conjugation.js';
@@ -12,6 +15,7 @@ function wordsIndexed(item, corpus, metadata) {
   const word = item.word.normalize('NFKC');
   const meanings = item.meanings ?? [{ zh: item.glosses.join('；') }];
   const readings = [...new Set([...(item.readings ?? []), ...meanings.map(item => item.reading).filter(Boolean)])];
+  if (!readings.length && Object.hasOwn(extraReadings, word)) readings.push(extraReadings[word]);
   const keys = readings.map(japaneseKey);
   const romaji = item.romaji || (readings[0] ? toRomaji(readings[0]) : '');
   const romanKeys = new Map();
@@ -51,6 +55,7 @@ function wordsIndexed(item, corpus, metadata) {
       language: 'ja',
       reading: readings.join(' · '),
       readings,
+      ...(item.pitchAccents?.length ? { pitchAccents: item.pitchAccents } : {}),
       romaji,
       pos: item.pos ?? '',
       levels,
@@ -209,12 +214,13 @@ export function loadJapaneseDictionary(custom = []) {
     count: rows.length,
     exportEntries: () => rows.map(({ entry, aliases, glosses }) => ({
       word: entry.word, readings: entry.readings, romaji: entry.romaji, pos: entry.pos,
+      ...(entry.pitchAccents ? { pitchAccents: entry.pitchAccents } : {}),
       meanings: entry.meanings, examples: entry.examples, related: entry.related, levels: entry.levels, aliases, glosses
     })),
     suggest(query) {
       const results = matches(query);
       const entries = results.slice(0, 7).map(matchedEntry).map(entry => ({
-        id: entry.id, word: entry.word, reading: entry.reading, gloss: entry.meanings[0].zh
+        id: entry.id, word: entry.word, reading: entry.reading, pitchAccents: pitchFor(entry, pitchTable), gloss: entry.meanings[0].zh
       }));
       return { entries, total: results.length };
     },
@@ -222,6 +228,7 @@ export function loadJapaneseDictionary(custom = []) {
       const results = matches(query);
       const entries = results.slice(0, 24).map(matchedEntry).map(entry => ({
         ...entry,
+        pitchAccents: pitchFor(entry, pitchTable),
         examples: entry.examples.filter(hasChinese),
         related: entry.related.map(item => {
           const other = byWord.get(normalizeQuery(item.word));

@@ -1,3 +1,4 @@
+import { readingLabel } from './pitch.js';
 import { favoriteWordKey } from './favorites.js';
 import { dictionaryLanguage, escapeHtml, icon } from './ui.js';
 
@@ -63,7 +64,7 @@ function pronounce(entry) {
 
 function meanings(entry) {
   const lines = entry.meanings.map(item => `<li>${escapeHtml(item.zh)}</li>`).join('');
-  const reading = entry.reading || (entry.phonetic ? '/' + entry.phonetic + '/' : '');
+  const reading = readingLabel(entry) || (entry.phonetic ? '/' + entry.phonetic + '/' : '');
   return `<div class="practice-answer">${reading ? `<p class="practice-reading">${escapeHtml(reading)}</p>` : ''}
     <ul>${lines}</ul></div>`;
 }

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { gzipSync, gunzipSync } from 'node:zlib';
+import { validPitch } from '../public/pitch.js';
 import { LookupError } from './deepseek.mjs';
 import { normalizeQuery } from './dictionary.mjs';
 import { readJson } from './http-json.mjs';
@@ -50,11 +51,21 @@ function cleanEntry(item, language) {
       ...(language === 'en' && value?.source === 'wordnet' ? { source: 'wordnet' } : {})
     }))
   };
-  return language === 'ja' ? {
-    word, meanings, ...optional, readings: list(item.readings, text => string(text, 160)),
-    glosses: item.glosses?.length ? list(item.glosses, text => string(text, 6000)) : meanings.map(value => value.zh),
-    romaji: string(item.romaji ?? '', 300), pos: string(item.pos ?? '', 300)
-  } : {
+  if (language === 'ja') {
+    const readings = list(item.readings, text => string(text, 160));
+    const pitchAccents = list(item.pitchAccents, accent => {
+      if (!validPitch(accent) || !accent.positions) throw invalid('音调数字必须在零与读音的总拍数之间。');
+      if (!readings.includes(accent.reading)) readings.push(accent.reading);
+      return { reading: accent.reading, positions: accent.positions, source: 'imported' };
+    });
+    return {
+      word, meanings, ...optional, readings,
+      ...(pitchAccents.length ? { pitchAccents } : {}),
+      glosses: item.glosses?.length ? list(item.glosses, text => string(text, 6000)) : meanings.map(value => value.zh),
+      romaji: string(item.romaji ?? '', 300), pos: string(item.pos ?? '', 300)
+    };
+  }
+  return {
     word, meanings, ...optional, phonetic: string(item.phonetic ?? '', 300),
     english: list(item.english, text => string(text, 6000)),
     forms: list(item.forms, text => string(text, 160))

@@ -86,6 +86,7 @@ test('an administrator can round-trip a dictionary; public API serves ordered si
   const origin = await start(t, { adminPassword });
   const path = '/api/admin-dictionary';
   const pack = makeWordpack('ja', [{
+    pitchAccents: [{ reading: 'ねこ', positions: [1] }],
     word: '猫', readings: ['ねこ'], meanings: [{ zh: '猫的测试释义' }],
     examples: [
       { ja: 'あなたのサイトは、猫に興味のある人達にとって魅力的です。', en: 'Your site appeals to people who are interested in cats.', source: 'tatoeba', sourceId: '233527' },
@@ -126,12 +127,16 @@ test('an administrator can round-trip a dictionary; public API serves ordered si
   assert.equal(restoredEntries[0].inflection.reading, 'たべました');
   assert.deepEqual(restoredEntries[3].meanings.map(item => item.reading), ['ひと', 'じん', 'にん']);
   assert.equal(restoredEntries[3].meanings[2].pos, '量词');
+  assert.deepEqual(restoredEntries[3].pitchAccents.map(item => item.positions), [[0], [1], [1]]);
+  assert.deepEqual(restoredEntries[4].pitchAccents[0].positions, [2]);
+  assert.deepEqual(restoredEntries[0].pitchAccents[0], { reading: 'たべる', positions: [2], source: 'kanjium' });
 
   const preflight = await fetch(origin + '/api/ja', { method: 'OPTIONS', headers: { Origin: 'https://example.org' } });
   assert.equal(preflight.status, 204);
   assert.equal(preflight.headers.get('access-control-allow-origin'), '*');
   const single = await fetch(origin + '/api/ja?' + new URLSearchParams({ word: '猫' })).then(response => response.json());
   assert.equal(single.results[0].entries[0].meanings[0].zh, '猫的测试释义');
+  assert.deepEqual(single.results[0].entries[0].pitchAccents, [{ reading: 'ねこ', positions: [1], source: 'imported' }]);
   assert.equal(single.results[0].pos, '名词');
   const restored = single.results[0].entries[0].examples;
   const legacy = restored.find(item => item.sourceId === '233527');

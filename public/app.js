@@ -1,3 +1,4 @@
+import { readingLabel, restorePitch } from './pitch.js';
 import { hasChinese, restoreExamples } from './examples.js';
 import { connectAccount } from './account.js';
 import { createFavorites, DEFAULT_FOLDER, FAVORITES_KEY } from './favorites.js';
@@ -249,7 +250,7 @@ function displayResults() {
     const showCount = result.total > result.entries.length ? `显示前 ${result.entries.length} 个` : '';
     toolbar.innerHTML = `<span>共 ${result.total} 个词条${showCount ? ` · ${showCount}` : ''}</span>
       <label class="candidate-picker"><span>候选词</span>
-        <span class="select-wrap"><select id="result-candidates" aria-label="选择候选词">${result.entries.map(item => `<option value="${escapeHtml(item.id)}" ${item.id === entry.id ? 'selected' : ''}>${escapeHtml(item.word)}${item.readings?.[0] ? `（${escapeHtml(item.readings[0])}）` : ''}</option>`).join('')}</select>${icon('down')}</span>
+        <span class="select-wrap"><select id="result-candidates" aria-label="选择候选词">${result.entries.map(item => `<option value="${escapeHtml(item.id)}" ${item.id === entry.id ? 'selected' : ''}>${escapeHtml(item.word)}${item.readings?.[0] ? `（${escapeHtml(readingLabel(item, item.readings[0]))}）` : ''}</option>`).join('')}</select>${icon('down')}</span>
       </label>`;
     region.innerHTML = renderEntry(entry, result.source, saved);
     document.title = `${entry.word} · Wohi`;
@@ -303,6 +304,12 @@ async function renderResults(url) {
     source: snapshot ? 'saved' : null
   };
   displayResults();
+  if (snapshot?.language === 'ja' && !snapshot.pitchAccents) {
+    const savedResult = result;
+    const updated = await restorePitch([snapshot]);
+    if (result !== savedResult) return;
+    if (updated) displayResults();
+  }
   if (snapshot?.examples?.some(example => !hasChinese(example))) {
     const savedResult = result;
     const examples = await restoreExamples(snapshot.examples, dictionaryLanguage(snapshot.language));
@@ -343,6 +350,11 @@ function renderFavorites(url = new URL(location.href)) {
   const folder = favorites.folder(url.searchParams.get('folder')) ?? favorites.folder(DEFAULT_FOLDER);
   folderId = folder.id;
   const entries = favorites.entries(folderId);
+  if (entries.some(entry => entry.language === 'ja' && !entry.pitchAccents)) {
+    restorePitch(entries).then(updated => {
+      if (updated && page === 'favorites' && folderId === folder.id) renderFavorites();
+    });
+  }
   document.title = '生词本 · Wohi';
   app.innerHTML = `<section class="favorites-page frame" aria-labelledby="favorites-heading">
     <header class="library-heading">
@@ -376,7 +388,7 @@ function renderFavorites(url = new URL(location.href)) {
             entryId: entry.id, folderId, language: dictionaryLanguage(entry.language)
           }))}">
             <p class="saved-word"><strong lang="${dictionaryLanguage(entry.language)}">${escapeHtml(entry.word)}</strong>
-              ${entry.reading ? `<span lang="ja">${escapeHtml(entry.reading)}</span>` : ''}
+              ${entry.reading ? `<span lang="ja">${escapeHtml(readingLabel(entry))}</span>` : ''}
               ${entry.phonetic ? `<span>/${escapeHtml(entry.phonetic)}/</span>` : ''}
             </p>
             <p class="saved-gloss">${escapeHtml(entry.meanings[0]?.zh)}</p>

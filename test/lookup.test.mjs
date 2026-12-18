@@ -113,6 +113,7 @@ test('Japanese lookup and suggestions support kana, romaji and Chinese independe
   for (const query of ['はな', 'ﾊﾅ', 'hana']) {
     const candidates = await suggest(query);
     assert.deepEqual(candidates.slice(0, 2).map(entry => entry.word), ['花', '鼻']);
+    assert.deepEqual(candidates.slice(0, 2).map(entry => entry.pitchAccents[0].positions), [[2], [0]]);
     assert.equal(candidates.find(entry => entry.word === '端').reading, 'はな');
     assert.match(candidates.find(entry => entry.word === '端').gloss, /开头/);
   }
@@ -121,6 +122,7 @@ test('Japanese lookup and suggestions support kana, romaji and Chinese independe
   const end = hana.find(entry => entry.word === '端');
   assert.equal(end.readings[0], 'はな');
   assert.equal(end.romaji, 'hana');
+  assert.deepEqual(end.pitchAccents[0], { reading: 'はな', positions: [1], source: 'kanjium' });
   assert.equal(end.meanings[0].reading, 'はな');
   assert.equal((await search(app.url, '端', 'ja')).data.entries[0].readings[0], 'はし');
   for (const [query, reading, pos] of [['ひと', 'ひと', '名词'], ['jin', 'じん', '后缀'], ['にん', 'にん', '量词']]) {
@@ -128,6 +130,7 @@ test('Japanese lookup and suggestions support kana, romaji and Chinese independe
     assert.equal(person.word, '人');
     assert.equal(person.meanings[0].reading, reading);
     assert.equal(person.readings[0], reading);
+    assert.equal(person.pitchAccents[0].reading, reading);
     assert.equal(person.pos, pos);
   }
   const person = (await search(app.url, '人', 'ja')).data.entries[0];
@@ -194,7 +197,7 @@ test('DeepSeek runs only for misses, persists successful responses and retries u
     const generated = japanese ? {
       found: true,
       word: '木陰語',
-      reading: 'こかげご',
+      reading: 'こかげご', pitch: [2],
       meanings: [{ pos: '名词', zh: '测试用日语词条。', ja: '試験用の言葉。' }],
       examples: [
         { ja: '試験用の例文です。', zh: '测试用例句。' },
@@ -238,6 +241,7 @@ test('DeepSeek runs only for misses, persists successful responses and retries u
   const japanese = await search(app.url, query, 'ja');
   assert.equal(japanese.data.source, 'ai');
   assert.equal(japanese.data.entries[0].id, 'ai:ja:木陰語');
+  assert.deepEqual(japanese.data.entries[0].pitchAccents, [{ reading: 'こかげご', positions: [2], source: 'estimated' }]);
   assert.equal(japanese.data.entries[0].reading, 'こかげご');
   assert.equal(japanese.data.entries[0].meanings[0].ja, '試験用の言葉。');
   assert.deepEqual(japanese.data.entries[0].examples, [{ ja: '試験用の例文です。', zh: '测试用例句。' }]);

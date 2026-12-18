@@ -1,3 +1,4 @@
+import { validPitch } from './pitch.js';
 import { DEFAULT_FOLDER, favoriteWordKey } from './favorites.js';
 
 const FORMAT = 'wohi-favorites';
@@ -48,6 +49,8 @@ function savedEntry(raw, fallback) {
   const levelPattern = language === 'ja' ? /^N[1-5]$/ : /^[ABC][12]$/;
   return {
     id, word, language, meanings, reading,
+    ...(language === 'ja' && Array.isArray(raw.pitchAccents)
+      ? { pitchAccents: raw.pitchAccents.filter(validPitch).slice(0, 30) } : {}),
     lookupQuery: typeof raw.lookupQuery === 'string' && raw.lookupQuery.trim() ? raw.lookupQuery.slice(0, 180) : word,
     origin: raw.origin === 'ai' ? 'ai' : 'local',
     corpus: typeof raw.corpus === 'string' ? raw.corpus.slice(0, 50) : 'favorites-import',
