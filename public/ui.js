@@ -1,3 +1,4 @@
+import { clipFor, spokenText } from './voice.js';
 import { moras, pitchCode, pitchNumber, readingLabel, validPitch } from './pitch.js';
 import { conjugate, verbPattern } from './conjugation.js';
 import { hasChinese } from './examples.js';
@@ -101,9 +102,28 @@ export function bookmarkButton(saved) {
     aria-label="${saved ? '管理收藏' : '收藏词条'}">${bookmarkLabel(saved)}</button>`;
 }
 
-function playJapanese(reading) {
+function playJapanese(entry, reading, main = false) {
   const text = escapeHtml(reading);
-  return iconButton('speak', '朗读 ' + text, 'speaker', `data-language="ja" data-speech="${text}"`);
+  const clip = clipFor(entry, reading);
+  const attrs = `data-language="ja" data-speech="${text}"`;
+  if (!clip) return iconButton('speak', '朗读 ' + text, 'speaker', attrs);
+  const label = `播放定制发音 ${text} · VOICEVOX Nemo`;
+  if (!main) return iconButton('speak', label, 'speaker', `${attrs} data-clip="${clip}"`);
+  return `<button type="button" class="voice-button" data-action="speak" ${attrs} data-clip="${clip}"
+    aria-label="${label}" title="${label}">${icon('speaker')}定制发音</button>`;
+}
+
+function particleExample(entry, accents) {
+  const accent = accents.find(item => item.reading === spokenText(entry) && item.positions);
+  if (!accent) return '';
+  const reading = accent.reading + 'が';
+  const clip = clipFor(entry, accent.reading, true);
+  if (!clip) return '';
+  return `<div class="particle-example"><span>加「が」听音调</span>
+    <button type="button" class="voice-button" data-action="speak" data-language="ja" data-clip="${clip}"
+      data-speech="${escapeHtml(reading)}" aria-label="播放 ${escapeHtml(entry.word)}が · VOICEVOX Nemo">
+      ${icon('speaker')}${pitchPattern(moras(reading), accent.positions[0])}
+    </button></div>`;
 }
 
 function verbReadings(entry) {
@@ -138,7 +158,7 @@ export function renderVerbDialog(entry) {
       ${conjugate(entry, reading).map(form => `<div${form.reading === entry.inflection?.reading ? ' class="matched-form"' : ''}>
         <dt>${form.label}</dt>
         <dd lang="ja"><span>${escapeHtml(form.word)}${form.word !== form.reading ? `<small>${escapeHtml(form.reading)}</small>` : ''}</span>
-          ${playJapanese(form.reading)}</dd>
+          ${playJapanese(entry, form.reading)}</dd>
       </div>`).join('')}
     </dl>`).join('')}
   </div>`;
@@ -190,10 +210,13 @@ function pronunciation(entry) {
         const patterns = accent.positions?.map((position, i) =>
           `${pitchDiagram(accent, i)} ${pitchNumber(position)} ${pitchType(position, moras(accent.reading).length)}`) ??
           [`${pitchDiagram(accent)} ${accent.phrases.map(part => pitchNumber(part.position)).join('·')}`];
-        return patterns.map(pattern => `<div class="pitch-row"><span>${pattern}</span><small>${source}</small></div>`).join('');
+        const play = accents.length > 1 && clipFor(entry, accent.reading) ? playJapanese(entry, accent.reading) : '';
+        return patterns.map((pattern, index) => `<div class="pitch-row"><span>${pattern}</span>${index ? '' : play}<small>${source}</small></div>`).join('');
       }).join('')}
+      ${particleExample(entry, accents)}
       <p>横线表示高音，竖线表示音高下降。数字表示第几拍后下降，⓪ 表示没有下降。拗音如「きょ」算一拍，「っ」「ん」「ー」各算一拍。</p>
       ${accents.some(a => a.phrases) ? '<p>斜线分隔音调短语，各段分别计拍。</p>' : ''}
+      ${accents.some(a => clipFor(entry, a.reading)) ? '<p class="voice-credit">定制发音 · VOICEVOX Nemo</p>' : ''}
       ${accents.some(a => a.source === 'estimated') ? '<p>推测音调由程序估算，仅供参考。</p>' : ''}
     </div>
   </details>`;
@@ -203,7 +226,7 @@ function entryMeanings(entry, language) {
   return `<section class="entry-section" aria-labelledby="meaning-heading">
     <h2 id="meaning-heading">释义</h2>
     <ol class="meaning-list">${entry.meanings.map(meaning => `<li class="meaning">
-      ${language === 'ja' && meaning.reading ? `<div class="sense-reading" lang="ja">${escapeHtml(readingLabel(entry, meaning.reading))}${playJapanese(meaning.reading)}</div>` : ''}
+      ${language === 'ja' && meaning.reading ? `<div class="sense-reading" lang="ja">${escapeHtml(readingLabel(entry, meaning.reading))}${playJapanese(entry, meaning.reading)}</div>` : ''}
       <div class="meaning-zh">${meaning.pos ? `<span class="pos-tag">${escapeHtml(Object.hasOwn(posLabels, meaning.pos) ? posLabels[meaning.pos] : meaning.pos)}</span>` : ''}<span>${escapeHtml(meaning.zh)}</span></div>
       ${meaning[language] ? `<p class="meaning-original" lang="${language}">${escapeHtml(meaning[language])}</p>` : ''}
     </li>`).join('')}</ol>
@@ -259,7 +282,7 @@ export function renderEntry(entry, source, saved) {
   const pos = String(entry.pos ?? '').split(' / ').filter(Boolean).map(tag =>
     Object.hasOwn(posLabels, tag) ? posLabels[tag] : tag);
   const longWord = entry.word.split(/[\s-]+/).some(part => part.length >= 15);
-  const spoken = entry.readings?.[0] || entry.reading || entry.word;
+  const spoken = spokenText(entry);
   const japanese = language === 'ja';
   const pattern = japanese ? /^N[1-5]$/ : /^[ABC][12]$/;
   const levels = Array.isArray(entry.levels) ? entry.levels.filter(value => typeof value === 'string' && pattern.test(value)) : [];
@@ -276,7 +299,7 @@ export function renderEntry(entry, source, saved) {
         ${japanese ? pronunciation(entry) : ''}
         ${entry.romaji ? `<span class="romaji">${escapeHtml(entry.romaji)}</span>` : ''}
         ${entry.phonetic ? `<span>/${escapeHtml(entry.phonetic)}/</span>` : ''}
-        ${iconButton('speak', '播放发音', 'speaker', `data-language="${language}" data-speech="${escapeHtml(spoken)}"`)}
+        ${japanese ? playJapanese(entry, spoken, true) : iconButton('speak', '播放发音', 'speaker', `data-language="${language}" data-speech="${escapeHtml(spoken)}"`)}
       </div>
       <div class="entry-meta">
         ${[...new Set(pos)].map(label =>

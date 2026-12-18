@@ -37,3 +37,26 @@ curl -fL https://raw.githubusercontent.com/mifunetoshiro/kanjium/9ebca4589565c69
 /tmp/wohi-pitch-venv/bin/python scripts/import-pitch.py /tmp/wohi-accents.txt
 node --test test/pitch.test.mjs
 ```
+
+## 定制发音
+
+音频由 **VOICEVOX Nemo**（女声 1，样式 10005）合成。Wohi 按词头和假名选择读音，用东京式音调表中的第一个下降位置调整各拍音高，放慢短词语速，保留匹配读音中的元音清化，并统一峰值。音频为单声道 24 kHz MP3，文件名取内容 SHA-256 的前 16 位。[索引](../public/ja-voice.js) 将每个词头和假名映射到对应文件，部分同音词附带助词「が」的示范。
+
+首批包括本地词库标有 N5 的 596 个词头与 95 个补充词头。只为有词典音调的读音生成，推测读音不在此批次中。单独发音时，尾高型和平板型可能很相似，比较「花が」「鼻が」可听出助词音高的差别。
+
+音频的使用须遵循 [VOICEVOX Nemo 利用条款](https://voicevox.hiroshiba.jp/nemo/term/) 和 [VOICEVOX 音声模型条款](https://github.com/VOICEVOX/voicevox_vvm/blob/2c47eb0db00acf5a6dbcc3a6e887d726f9b04d5d/README.md)。使用时须标注「VOICEVOX Nemo」，禁止用于机器学习。再授权使用时须要求接收方继续遵守音声模型条款中许可内容的第 3、4 项。上述音频采用独立许可。
+
+在已安装 Node.js 项目依赖、FFmpeg（含 libmp3lame）的 Linux x86-64 上，可从仓库根目录运行以下命令重建。生成使用 CPU 和临时目录中的模型，网站只需发布生成的索引及 MP3。更换模型或词表后，核对音频和索引，移除已废弃的音频文件，再运行测试。
+
+```sh
+workdir=$(mktemp -d)
+python3.12 -m venv "$workdir/venv"
+python_bin="$workdir/venv/bin/python"
+"$python_bin" -m pip install pyopenjtalk-plus==0.4.1.post11 https://github.com/VOICEVOX/voicevox_core/releases/download/0.17.1/voicevox_core-0.17.1-cp310-abi3-manylinux_2_34_x86_64.whl
+curl -fL https://github.com/VOICEVOX/onnxruntime-builder/releases/download/voicevox_onnxruntime-1.17.3/voicevox_onnxruntime-linux-x64-1.17.3.tgz -o "$workdir/ort.tgz"
+tar -C "$workdir" -xzf "$workdir/ort.tgz"
+curl -fL https://raw.githubusercontent.com/VOICEVOX/voicevox_vvm/2c47eb0db00acf5a6dbcc3a6e887d726f9b04d5d/vvms/n0.vvm -o "$workdir/n0.vvm"
+dictionary=$("$python_bin" -c 'import pathlib, pyopenjtalk; print(pathlib.Path(pyopenjtalk.__file__).parent / "dictionary")')
+"$python_bin" scripts/generate-voice.py "$workdir/voicevox_onnxruntime-linux-x64-1.17.3/lib/libvoicevox_onnxruntime.so.1.17.3" "$dictionary" "$workdir/n0.vvm"
+node --test test/voice.test.mjs
+```

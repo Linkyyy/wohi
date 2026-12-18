@@ -1,3 +1,4 @@
+import { playClip, playUtterance, stopVoice } from './voice.js';
 import { readingLabel, restorePitch } from './pitch.js';
 import { hasChinese, restoreExamples } from './examples.js';
 import { connectAccount } from './account.js';
@@ -405,6 +406,7 @@ function renderFavorites(url = new URL(location.href)) {
 }
 
 function renderRoute() {
+  stopVoice();
   document.body.removeAttribute('data-search-active');
   lookupRequest?.abort();
   disconnectSearch?.();
@@ -607,7 +609,8 @@ libraryDialog.addEventListener('submit', async event => {
   }
 });
 
-function speak(text, selectedLanguage, onError = toast) {
+function speak(text, selectedLanguage, onError, clip) {
+  if (clip) return playClip(clip, onError);
   if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
     onError('当前浏览器不支持语音播放。');
     return;
@@ -628,8 +631,7 @@ function speak(text, selectedLanguage, onError = toast) {
   utterance.onerror = event => {
     if (!['canceled', 'interrupted'].includes(event.error)) onError(`发音暂时不可用，请检查浏览器的${label}语音设置。`);
   };
-  speechSynthesis.cancel();
-  speechSynthesis.speak(utterance);
+  playUtterance(utterance);
 }
 
 function showVerbReading(index = 0) {
@@ -687,6 +689,7 @@ function resetSheetDrag() {
 verbDialog.addEventListener('lostpointercapture', resetSheetDrag);
 verbDialog.addEventListener('close', () => {
   if (verbDialog.open) return;
+  stopVoice();
   resetSheetDrag();
   verbDialog.replaceChildren();
 });
@@ -712,6 +715,7 @@ app.addEventListener('change', event => {
     return;
   }
   if (event.target.id !== 'result-candidates' || !result) return;
+  stopVoice();
   result.selected = event.target.value;
   const url = new URL(location.href);
   url.searchParams.set('entry', result.selected);
@@ -745,7 +749,7 @@ document.addEventListener('click', async event => {
     case 'speak': {
       const error = button.closest('.verb-dialog')?.querySelector('.verb-error');
       if (error) error.textContent = '';
-      speak(button.dataset.speech, button.dataset.language, error ? message => { error.textContent = message; } : toast);
+      speak(button.dataset.speech, button.dataset.language, error ? message => { error.textContent = message; } : toast, button.dataset.clip);
       break;
     }
     case 'new-folder': showLibraryDialog({ kind: 'create' }); break;

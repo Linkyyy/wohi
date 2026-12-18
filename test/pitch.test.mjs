@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import table from '../public/assets/japanese-pitch.json' with { type: 'json' };
 import { moras, pitchFor, readingLabel, restorePitch, validPitch } from '../public/pitch.js';
+import { clipFor } from '../public/voice.js';
 import { renderEntry } from '../public/ui.js';
 import { loadJapaneseDictionary } from '../server/japanese-dictionary.mjs';
 
@@ -11,6 +12,7 @@ test('every bundled headword and reading has an accent within its mora count', (
   assert.equal(Object.keys(table).length, entries.length);
   const counts = {};
   for (const entry of entries) {
+    if (entry.levels.includes('N5')) assert.ok(clipFor({ ...entry, language: 'ja' }), entry.word);
     const accents = pitchFor(entry, table);
     assert.ok(accents.length, entry.word);
     assert.deepEqual(accents.map(item => item.reading), entry.readings, entry.word);

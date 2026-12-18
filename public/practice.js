@@ -1,3 +1,4 @@
+import { clipFor, spokenText, stopVoice } from './voice.js';
 import { readingLabel } from './pitch.js';
 import { favoriteWordKey } from './favorites.js';
 import { dictionaryLanguage, escapeHtml, icon } from './ui.js';
@@ -58,10 +59,6 @@ export function practiceMenu(entries) {
   </section>`;
 }
 
-function pronounce(entry) {
-  return entry.readings?.[0] || entry.reading?.split(' · ')[0] || entry.word;
-}
-
 function meanings(entry) {
   const lines = entry.meanings.map(item => `<li>${escapeHtml(item.zh)}</li>`).join('');
   const reading = readingLabel(entry) || (entry.phonetic ? '/' + entry.phonetic + '/' : '');
@@ -115,10 +112,11 @@ export function connectPractice(dialog, speak, toast) {
         controls = revealed ? action('again', '还不熟', secondary) + action('known', '记住了') : action('reveal', '显示释义');
       }
     }
+    const credit = question && clipFor(question.entry) ? '<small class="voice-credit">定制发音 · VOICEVOX Nemo</small>' : '';
     dialog.innerHTML = `<header class="dialog-header practice-header">
       <div><h2 id="practice-heading">${MODES[mode].title}</h2><p>${escapeHtml(folder)}</p></div>
       <button class="icon-button" type="button" data-practice="close" aria-label="结束练习">${icon('close')}</button>
-    </header><div class="dialog-content practice-body">${body}<p class="practice-audio-status" role="status"></p></div>
+    </header><div class="dialog-content practice-body">${body}${credit}<p class="practice-audio-status" role="status"></p></div>
     ${controls ? `<div class="practice-controls practice-footer">${controls}</div>` : ''}`;
     if (focus) {
       const selector = question ? `[data-practice="${focus}"]` : '.practice-footer button';
@@ -135,7 +133,7 @@ export function connectPractice(dialog, speak, toast) {
     session.position += 1;
     session.revealed = false;
     session.selected = null;
-    window.speechSynthesis?.cancel();
+    stopVoice();
     render(session.mode === 'listen' ? 'play' : 'reveal');
   }
 
@@ -148,7 +146,8 @@ export function connectPractice(dialog, speak, toast) {
       case 'play': {
         const status = dialog.querySelector('.practice-audio-status');
         status.textContent = '';
-        speak(pronounce(question.entry), question.entry.language, message => { status.textContent = message; });
+        const { entry } = question;
+        speak(spokenText(entry), entry.language, message => { status.textContent = message; }, clipFor(entry));
         break;
       }
       case 'reveal':
@@ -177,7 +176,7 @@ export function connectPractice(dialog, speak, toast) {
     }
   });
   dialog.addEventListener('close', () => {
-    window.speechSynthesis?.cancel();
+    stopVoice();
     session = null;
   });
 
