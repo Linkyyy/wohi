@@ -67,7 +67,7 @@ test('Japanese lookup and suggestions support kana, romaji and Chinese independe
   for (const [query, word, reading] of [
     ['食べます', '食べる', 'たべる'], ['ねこ', '猫', 'ねこ'], ['ﾈｺ', 'ネコ', 'ネコ'],
     [' ＮＥＫＯ ', '猫', 'ねこ'], ['benkyō', '勉強', 'べんきょう'],
-    ['苹果', '林檎', 'りんご'], ['図書館', '図書館', 'としょかん']
+    ['苹果', '林檎', 'りんご'], ['図書館', '図書館', 'としょかん'], ['接续', '接続', 'せつぞく']
   ]) {
     const { status, data } = await search(app.url, query, 'ja');
     assert.equal(status, 200);

@@ -1,6 +1,6 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import { createFavorites } from '../public/favorites.js';
+import { createFavorites, exampleId } from '../public/favorites.js';
 import { LookupError } from './deepseek.mjs';
 import { readJson, sameOrigin, sendJson } from './http-json.mjs';
 
@@ -16,9 +16,16 @@ const hasStrings = (value, max, length) =>
 
 function validateEntry(entry) {
   const language = entry?.language ?? 'en';
-  if (!['en', 'ja'].includes(language) || !isText(entry?.id, 180) || !isText(entry.word, 180)
-    || !Array.isArray(entry.meanings) || !entry.meanings.length || entry.meanings.length > 64
-    || !entry.meanings.every(meaning => isText(meaning?.zh, 6000))
+  if (!['en', 'ja'].includes(language) || !isText(entry?.id, 180) || !Array.isArray(entry.meanings)
+    || !entry.meanings.every(meaning => isText(meaning?.zh, 6000))) throw invalid();
+  if (entry.kind === 'example') {
+    if (!isText(entry.word, 3500) || !entry.word.trim() || entry.id !== exampleId(language, entry.word)
+      || entry.meanings.length > 1
+      || (entry.sourceWord !== undefined && !isText(entry.sourceWord, 180))
+      || (entry.sourceEntryId !== undefined && !isText(entry.sourceEntryId, 180))) throw invalid();
+    return entry;
+  }
+  if (!isText(entry.word, 180) || entry.id.startsWith('example:') || !entry.meanings.length || entry.meanings.length > 64
     || (entry.english !== undefined && !hasStrings(entry.english, 100, 6000))
     || (entry.examples !== undefined && (!Array.isArray(entry.examples)
       || !entry.examples.every(item => isText(item?.[language], 3500) && (language === 'en' || isText(item.zh, 3500) || isText(item.en, 3500)))))

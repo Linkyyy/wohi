@@ -89,6 +89,12 @@
     "related": ["来る", "帰る"]
   },
   {
+    "word": "接続",
+    "readings": ["せつぞく"],
+    "glosses": ["连接", "接续"],
+    "meanings": [{ "zh": "连接；接续。" }]
+  },
+  {
     "word": "桜",
     "readings": ["さくら"],
     "aliases": ["樱花", "樱树"],

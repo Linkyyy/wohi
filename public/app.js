@@ -2,13 +2,13 @@ import { playClip, playSpeech, playUtterance, stopVoice } from './voice.js';
 import { readingLabel, restorePitch } from './pitch.js';
 import { hasChinese, restoreExamples } from './examples.js';
 import { connectAccount } from './account.js';
-import { createFavorites, DEFAULT_FOLDER, FAVORITES_KEY } from './favorites.js';
+import { createFavorites, DEFAULT_FOLDER, exampleFavorite, exampleId, FAVORITES_KEY } from './favorites.js';
 import { connectFavoritesTransfer } from './favorites-transfer.js';
 import { connectPractice, practiceMenu } from './practice.js';
 import { connectSearchBox, searchBox, validatedQuery } from './search-box.js';
 import {
   bookmarkButton, bookmarkLabel, dictionaryLanguage, DICTIONARIES, escapeHtml, homePath, icon, iconButton,
-  renderEntry, renderVerbDialog, resultPath
+  renderCandidate, renderEntry, renderSavedRow, renderVerbDialog, resultPath
 } from './ui.js';
 
 const RECENT_KEYS = { en: 'lexicon.recent.v1', ja: 'woji.recent.ja.v1' };
@@ -41,6 +41,7 @@ let favorites = guestFavorites;
 
 let page = 'home';
 let folderId = DEFAULT_FOLDER;
+let favoriteFilter = 'all';
 let result = null;
 let lookupRequest;
 let disconnectSearch;
@@ -209,12 +210,12 @@ function renderHome() {
       </nav>
       <h1 id="home-heading"><span class="home-wordmark" lang="en" aria-hidden="true">Wohi</span>${dictionary.heading}</h1>
       <p class="home-intro">${dictionary.hint}</p>
-      ${searchBox('', language, `
+      ${searchBox('', language, { mobileTools: `
         <button class="mobile-search-cancel" type="button" data-search-exit>${icon('arrow-left')}取消</button>
         <section class="mobile-search-starters" aria-label="${history.length ? '最近查询' : '试试这些词'}">
           <h2>${history.length ? '最近查询' : '试试这些词'}</h2>
           <div class="word-chips">${(history.length ? history : dictionary.samples).map(termLink).join('')}</div>
-        </section>`)}
+        </section>` })}
       <div class="home-samples"><span>试试</span><div class="word-chips">${dictionary.samples.map(termLink).join('')}</div></div>
     </div>
     ${history.length ? `<section class="recent-searches" aria-labelledby="recent-heading">
@@ -238,6 +239,32 @@ function activeEntry() {
   return result?.entries.find(entry => entry.id === result.selected) ?? result?.entries[0];
 }
 
+function displayEntry(entry) {
+  const saved = favorites.memberships(entry.id).length > 0;
+  $('mobile-bookmark').innerHTML = bookmarkButton(saved);
+  const region = $('entry-region');
+  region.innerHTML = renderEntry(entry, result.source, saved);
+  updateExampleBookmarks(entry);
+  region.scrollTop = 0;
+  document.title = `${entry.word} · Wohi`;
+  $('announcement').textContent = `找到 ${result.total} 个词条，当前显示 ${entry.word}。`;
+}
+
+function selectCandidate(id) {
+  const entry = result?.entries.find(item => item.id === id);
+  if (!entry || entry === activeEntry()) return;
+  stopVoice();
+  result.selected = entry.id;
+  const url = new URL(location.href);
+  url.searchParams.set('entry', entry.id);
+  history.replaceState(null, '', url);
+  $('result-candidates').value = entry.id;
+  for (const button of $('candidate-list').querySelectorAll('.candidate')) {
+    button.setAttribute('aria-current', String(button.dataset.id === entry.id));
+  }
+  displayEntry(entry);
+}
+
 function displayResults() {
   const toolbar = $('result-toolbar');
   const region = $('entry-region');
@@ -245,17 +272,19 @@ function displayResults() {
   const mobileBookmark = $('mobile-bookmark');
   toolbar.hidden = result.entries.length < 2;
   mobileBookmark.hidden = !entry;
+  $('candidate-panel').hidden = !entry;
   if (entry) {
-    const saved = favorites.memberships(entry.id).length > 0;
-    mobileBookmark.innerHTML = bookmarkButton(saved);
-    const showCount = result.total > result.entries.length ? `显示前 ${result.entries.length} 个` : '';
-    toolbar.innerHTML = `<span>共 ${result.total} 个词条${showCount ? ` · ${showCount}` : ''}</span>
+    const limited = result.total > result.entries.length;
+    const count = `共 ${result.total} 个词条${limited ? ` · 显示前 ${result.entries.length} 个` : ''}`;
+    $('candidate-count').textContent = count;
+    const list = $('candidate-list');
+    list.innerHTML = result.entries.map(item => renderCandidate(item, item === entry)).join('');
+    list.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
+    toolbar.innerHTML = `<span>${count}</span>
       <label class="candidate-picker"><span>候选词</span>
         <span class="select-wrap"><select id="result-candidates" aria-label="选择候选词">${result.entries.map(item => `<option value="${escapeHtml(item.id)}" ${item.id === entry.id ? 'selected' : ''}>${escapeHtml(item.word)}${item.readings?.[0] ? `（${escapeHtml(readingLabel(item, item.readings[0]))}）` : ''}</option>`).join('')}</select>${icon('down')}</span>
       </label>`;
-    region.innerHTML = renderEntry(entry, result.source, saved);
-    document.title = `${entry.word} · Wohi`;
-    $('announcement').textContent = `找到 ${result.total} 个词条，当前显示 ${entry.word}。`;
+    displayEntry(entry);
     return;
   }
   if (!['loading', 'invalid'].includes(result.status)) {
@@ -286,16 +315,25 @@ async function renderResults(url) {
     </a>
     <div class="results-dock">
       <div class="results-search">
-        ${searchBox(query, language)}
+        ${searchBox(query, language, { compact: true })}
       </div>
       <div id="result-toolbar" class="result-toolbar" hidden></div>
+      <nav id="candidate-panel" aria-labelledby="candidate-heading" hidden>
+        <div class="candidate-header">
+          <h2 id="candidate-heading">候选词</h2><span id="candidate-count"></span>
+        </div>
+        <ul id="candidate-list"></ul>
+      </nav>
     </div>
     <div id="entry-region" aria-busy="true"></div>
     <div id="mobile-bookmark" class="mobile-bookmark" hidden></div>
   </section>`;
   bindSearch();
 
-  const snapshot = fromFolder && selected ? favorites.entry(selected) : null;
+  const savedEntry = fromFolder && selected ? favorites.entry(selected) : null;
+  // A saved sentence can point to a different reading of an already saved word.
+  const snapshot = savedEntry?.kind !== 'example' && (!savedEntry?.lookupQuery || savedEntry.lookupQuery === query)
+    ? savedEntry : null;
   result = {
     query,
     selected,
@@ -349,17 +387,23 @@ async function renderResults(url) {
 
 function renderFavorites(url = new URL(location.href)) {
   const folder = favorites.folder(url.searchParams.get('folder')) ?? favorites.folder(DEFAULT_FOLDER);
+  if (folderId !== folder.id) favoriteFilter = 'all';
   folderId = folder.id;
   const entries = favorites.entries(folderId);
-  if (entries.some(entry => entry.language === 'ja' && !entry.pitchAccents)) {
-    restorePitch(entries).then(updated => {
+  const words = entries.filter(entry => entry.kind !== 'example');
+  const examples = entries.filter(entry => entry.kind === 'example');
+  const mixed = words.length > 0 && examples.length > 0;
+  if (!mixed) favoriteFilter = 'all';
+  const visible = { all: entries, word: words, example: examples }[favoriteFilter];
+  if (words.some(entry => entry.language === 'ja' && !entry.pitchAccents)) {
+    restorePitch(words).then(updated => {
       if (updated && page === 'favorites' && folderId === folder.id) renderFavorites();
     });
   }
   document.title = '生词本 · Wohi';
   app.innerHTML = `<section class="favorites-page frame" aria-labelledby="favorites-heading">
     <header class="library-heading">
-      <div><h1 id="favorites-heading">生词本</h1><p>${favorites.count()} 个词条 · ${favorites.folders().length} 个收藏夹</p></div>
+      <div><h1 id="favorites-heading">生词本</h1><p>${favorites.count()} 条收藏 · ${favorites.folders().length} 个收藏夹</p></div>
       <div class="library-toolbar">
         <label class="folder-switcher">${icon('folder')}<span>收藏夹</span>
           <select id="folder-select" aria-label="切换收藏夹">
@@ -369,7 +413,7 @@ function renderFavorites(url = new URL(location.href)) {
         <details class="collection-actions">
           <summary class="button secondary-button" aria-label="收藏管理" title="收藏管理"><span class="collection-trigger-label">管理</span>${icon('down')}${icon('more')}</summary>
           <div class="collection-menu">
-            ${practiceMenu(entries)}
+            ${practiceMenu(words)}
             <button type="button" data-action="new-folder">${icon('plus')}新建收藏夹</button>
             <button type="button" data-action="rename-folder">${icon('edit')}重命名收藏夹</button>
             <button type="button" data-action="import-favorites">${icon('upload')}导入收藏</button>
@@ -383,23 +427,17 @@ function renderFavorites(url = new URL(location.href)) {
       <section class="saved-panel" aria-labelledby="folder-heading">
         <div class="saved-panel-header">
           <h2 id="folder-heading" tabindex="-1">${escapeHtml(folder.name)}</h2>
+          ${mixed ? `<div class="saved-filters" role="group" aria-label="筛选收藏">
+            ${[['all', '全部', entries], ['word', '单词', words], ['example', '例句', examples]].map(([type, label, group]) =>
+              `<button type="button" data-action="filter-favorites" data-filter="${type}" aria-pressed="${favoriteFilter === type}">${label} ${group.length}</button>`).join('')}
+          </div>` : ''}
         </div>
-        ${entries.length ? `<ul class="saved-list">${entries.map(entry => `<li class="saved-row">
-          <a data-nav href="${escapeHtml(resultPath(entry.lookupQuery || entry.word, {
-            entryId: entry.id, folderId, language: dictionaryLanguage(entry.language)
-          }))}">
-            <p class="saved-word"><strong lang="${dictionaryLanguage(entry.language)}">${escapeHtml(entry.word)}</strong>
-              ${entry.reading ? `<span lang="ja">${escapeHtml(readingLabel(entry))}</span>` : ''}
-              ${entry.phonetic ? `<span>/${escapeHtml(entry.phonetic)}/</span>` : ''}
-            </p>
-            <p class="saved-gloss">${escapeHtml(entry.meanings[0]?.zh)}</p>
-          </a>
-          ${iconButton('remove-word', '从此收藏夹移除', 'minus', `data-id="${escapeHtml(entry.id)}"`)}
-        </li>`).join('')}</ul>` : `<div class="empty-state">
+        ${visible.length ? `<ul class="saved-list">${visible.map(entry => renderSavedRow(entry, folderId)).join('')}</ul>` : `<div class="empty-state">
           <div class="empty-icon">${icon('bookmark')}</div>
-          <h3>收藏夹还是空的</h3><p>在词条详情中选择「收藏」，即可把单词加入这里。</p>
+          <h3>收藏夹还是空的</h3><p>在词条中点「收藏」保存单词，点例句旁的星标保存例句。</p>
           <a class="button secondary-button" href="/" data-nav>去查词${icon('arrow-right')}</a>
         </div>`}
+        ${visible.some(entry => entry.kind === 'example' && entry.language === 'ja') ? '<small class="voice-credit">VOICEVOX Nemo</small>' : ''}
       </section>
     </div>
   </section>`;
@@ -454,6 +492,44 @@ function updateBookmark() {
     button.setAttribute('aria-label', saved ? '管理收藏' : '收藏词条');
     button.innerHTML = bookmarkLabel(saved);
   }
+  updateExampleBookmarks(entry);
+}
+
+function updateExampleBookmarks(entry) {
+  const lang = dictionaryLanguage(entry.language);
+  for (const button of app.querySelectorAll('[data-action="bookmark-example"]')) {
+    const example = entry.examples[button.dataset.index];
+    const saved = Boolean(favorites.entry(exampleId(lang, example[lang])));
+    const label = !saved ? '收藏例句' : favorites.folders().length > 1 ? '管理例句收藏' : '取消收藏例句';
+    button.setAttribute('aria-pressed', String(saved));
+    button.setAttribute('aria-label', label);
+    button.title = label;
+  }
+}
+
+async function bookmarkExample(button) {
+  const entry = activeEntry();
+  const example = entry?.examples?.[button.dataset.index];
+  if (!example) return;
+  favorites.refresh();
+  const sentence = exampleFavorite(dictionaryLanguage(entry.language), example, entry);
+  if (favorites.folders().length > 1) {
+    chooseFolders(sentence);
+    return;
+  }
+  const folders = favorites.entry(sentence.id) ? [] : [DEFAULT_FOLDER];
+  const query = result.query;
+  button.disabled = true;
+  try {
+    await changeFavorites('save', { entry: sentence, folders, query }, sentence, folders, query);
+    updateNav();
+    updateBookmark();
+    favoriteToast(folders.length ? '例句已收藏' : '已取消收藏例句');
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    button.disabled = false;
+  }
 }
 
 function syncPaletteOptions() {
@@ -482,7 +558,7 @@ function renderLibraryDialog() {
   if (modal.kind === 'choose') {
     libraryDialog.innerHTML = `${dialogHeader('收藏到收藏夹')}
       <div class="dialog-content">
-        <p class="dialog-word" lang="${dictionaryLanguage(modal.entry.language)}">${escapeHtml(modal.entry.word)}</p>
+        <p class="${modal.entry.kind === 'example' ? 'dialog-example' : 'dialog-word'}" lang="${dictionaryLanguage(modal.entry.language)}">${escapeHtml(modal.entry.word)}</p>
         <form id="membership-form" data-dialog-form="membership">
           <fieldset class="folder-options">
             <legend class="visually-hidden">选择收藏夹</legend>
@@ -505,7 +581,7 @@ function renderLibraryDialog() {
   if (modal.kind === 'delete') {
     libraryDialog.innerHTML = `${dialogHeader('删除收藏夹')}
       <form data-dialog-form="delete">
-        <div class="dialog-content"><p>删除「${escapeHtml(current?.name)}」后，只在这个收藏夹里的词条会移到「${escapeHtml(favorites.folder(DEFAULT_FOLDER).name)}」。</p></div>
+        <div class="dialog-content"><p>删除「${escapeHtml(current?.name)}」后，只在这个收藏夹里的内容会移到「${escapeHtml(favorites.folder(DEFAULT_FOLDER).name)}」。</p></div>
         <div class="dialog-footer">${cancelButton()}<button class="button danger-button" type="submit">删除收藏夹</button></div>
       </form>`;
     return;
@@ -527,8 +603,7 @@ function showLibraryDialog(state) {
   libraryDialog.showModal();
 }
 
-function chooseFolders() {
-  const entry = activeEntry();
+function chooseFolders(entry = activeEntry()) {
   if (!entry) return;
   favorites.refresh();
   const memberships = favorites.memberships(entry.id);
@@ -718,14 +793,21 @@ app.addEventListener('change', event => {
     $('folder-select').focus({ preventScroll: true });
     return;
   }
-  if (event.target.id !== 'result-candidates' || !result) return;
-  stopVoice();
-  result.selected = event.target.value;
-  const url = new URL(location.href);
-  url.searchParams.set('entry', result.selected);
-  history.replaceState(null, '', url);
-  displayResults();
-  $('result-candidates')?.focus({ preventScroll: true });
+  if (event.target.id === 'result-candidates') selectCandidate(event.target.value);
+});
+
+app.addEventListener('keydown', event => {
+  const row = event.target.closest('.candidate')?.parentElement;
+  if (!row || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+  event.preventDefault();
+  const next = {
+    ArrowDown: row.nextElementSibling, ArrowUp: row.previousElementSibling,
+    Home: row.parentElement.firstElementChild, End: row.parentElement.lastElementChild
+  }[event.key]?.querySelector('.candidate');
+  if (next) {
+    next.focus();
+    selectCandidate(next.dataset.id);
+  }
 });
 
 document.addEventListener('click', async event => {
@@ -747,7 +829,14 @@ document.addEventListener('click', async event => {
   if (!button) return;
   switch (button.dataset.action) {
     case 'settings': openPalettePicker(); break;
+    case 'select-candidate': selectCandidate(button.dataset.id); break;
     case 'bookmark': chooseFolders(); break;
+    case 'bookmark-example': await bookmarkExample(button); break;
+    case 'filter-favorites':
+      favoriteFilter = button.dataset.filter;
+      renderFavorites();
+      app.querySelector('.saved-filters [aria-pressed="true"]')?.focus({ preventScroll: true });
+      break;
     case 'share': shareEntry(); break;
     case 'verb-forms': openVerbDialog(button); break;
     case 'speak': {
@@ -881,6 +970,6 @@ const openFavoritesTransfer = connectFavoritesTransfer(transferDialog, $('favori
   onSuccess({ imported, added }) {
     updateNav();
     if (page === 'favorites') renderFavorites();
-    favoriteToast(`已合并 ${imported} 个词条，新增 ${added} 个`);
+    favoriteToast(`已合并 ${imported} 条收藏，新增 ${added} 条`);
   }
 });

@@ -19,7 +19,7 @@ function printFavorites(snapshot, report) {
     `<tr><th scope="row" lang="${language}">${escapeHtml(word)}</th>
       ${cells([meaning, reading || phonetic, folder], 'td')}</tr>`).join('');
   report.innerHTML = `<h1>Wohi 生词本</h1>
-    <p>${escapeHtml(snapshot.folders.map(folder => folder.name).join(' · '))}　·　${snapshot.entries.length} 个词条</p>
+    <p>${escapeHtml(snapshot.folders.map(folder => folder.name).join(' · '))}　·　${snapshot.entries.length} 条收藏</p>
     <table><thead><tr>${cells([labels[0], labels[2], '读音', labels[5]], 'th')}</tr></thead>
     <tbody>${content}</tbody></table>`;
   window.addEventListener('afterprint', () => report.replaceChildren(), { once: true });
@@ -52,7 +52,7 @@ export function connectFavoritesTransfer(dialog, report, { getFavorites, getLang
           <label class="name-field">导入到
             <select name="scope" class="name-input"><option value="source">按文件里的收藏夹合并</option>
               <option value="folder">当前收藏夹 · ${escapeHtml(folder.name)}</option></select></label>
-          <p>支持 Excel、CSV、TSV、TXT 和 JSON。表格至少包含单词和中文释义两列。文件没有收藏夹时，导入当前夹。</p>`}
+          <p>支持 Excel、CSV、TSV、TXT 和 JSON。表格需有单词或原文列，以及中文释义列。单独收藏的句子请在类型列填写「例句」。文件没有收藏夹时，导入当前夹。</p>`}
         <p class="form-error transfer-error" role="alert" hidden></p>
       </div>
       <div class="dialog-footer"><button type="button" class="button secondary-button" data-transfer-close>取消</button>
@@ -92,7 +92,7 @@ export function connectFavoritesTransfer(dialog, report, { getFavorites, getLang
         const favorites = getFavorites();
         favorites.refresh();
         const snapshot = selectFavorites(favorites.snapshot(), target);
-        if (!snapshot.entries.length) throw new Error('所选范围内没有收藏的词条。');
+        if (!snapshot.entries.length) throw new Error('所选范围内没有收藏。');
         const format = fields.get('format');
         if (format === 'pdf') {
           dialog.close();

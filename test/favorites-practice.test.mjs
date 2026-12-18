@@ -1,12 +1,31 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createFavorites } from '../public/favorites.js';
+import { createFavorites, exampleFavorite } from '../public/favorites.js';
 import { makeFavoritesFile, readFavoritesFile, selectFavorites } from '../public/favorites-files.js';
 import { practiceQuestions } from '../public/practice.js';
 
 function word(text, language, zh, reading = '') {
   return { id: `local:${language}:${text}`, word: text, language, reading, meanings: [{ zh }] };
 }
+
+test('a long saved example survives file transfers, keeps punctuation and stays out of word practice', async () => {
+  const term = word('猫', 'ja', '猫', 'ねこ');
+  const sentence = exampleFavorite('ja', {
+    ja: '「猫、猫！」'.repeat(40), zh: '猫！', source: 'tatoeba', sourceId: '123'
+  }, { word: '猫' });
+  const entries = [term, sentence];
+  const snapshot = { entries, folders: [{ id: 'a', name: '日语', entryIds: entries.map(item => item.id) }] };
+  for (const format of ['xlsx', 'csv', 'tsv', 'json']) {
+    const blob = await makeFavoritesFile(snapshot, format);
+    const imported = await readFavoritesFile(new File([blob], `favorites.${format}`));
+    const library = createFavorites(null);
+    library.merge(imported);
+    assert.deepEqual(library.entry(sentence.id), sentence);
+    assert.equal(library.merge(snapshot).added, 0);
+  }
+  assert.deepEqual(practiceQuestions('cards', entries), [{ entry: term }]);
+  assert.deepEqual(practiceQuestions('listen', [term], entries), []);
+});
 
 test('random 100 samples unique terms and listening choices stay in the answer language', () => {
   const entries = Array.from({ length: 105 }, (_, index) => word('term-' + index, 'en', '词语'));

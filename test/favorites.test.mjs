@@ -1,9 +1,52 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createFavorites, DEFAULT_FOLDER } from '../public/favorites.js';
+import { createFavorites, DEFAULT_FOLDER, exampleFavorite } from '../public/favorites.js';
+import { renderCandidate, renderEntry, renderSavedRow } from '../public/ui.js';
 
 const apple = { id: 'local:apple', word: 'apple', origin: 'local', meanings: [{ zh: '苹果' }] };
 const phrase = { id: 'ai:orchard phrase', word: 'orchard phrase', origin: 'ai', meanings: [{ zh: '果园短语' }] };
+
+test('candidates show a reading, pitch, level and gloss, and escape imported terms', () => {
+  const candidate = renderCandidate({
+    id: 'local:ja:接続', language: 'ja', word: '接続', readings: ['せつぞく'],
+    pitchAccents: [{ reading: 'せつぞく', positions: [0] }], levels: ['N2'],
+    meanings: [{ pos: '名词', zh: '连接；接续。' }]
+  }, true);
+  assert.match(candidate, /aria-current="true".*接続.*せつぞく ⓪.*N2.*名词.*连接；接续。/s);
+  const english = renderCandidate({
+    ...apple, word: '<apple>', phonetic: 'ˈæpəl', pos: 'n.', meanings: [{ zh: '苹果 & <fruit>' }]
+  }, false);
+  assert.match(english, /aria-current="false".*&lt;apple&gt;.*ˈæpəl.*名词.*苹果 &amp; &lt;fruit&gt;/s);
+});
+
+test('example bookmarks persist independently from words and are shared across headwords', () => {
+  const storage = memoryStorage();
+  const library = createFavorites(storage);
+  const example = { en: 'Cut the apple.', zh: '把苹果切开。', source: 'wordnet' };
+  const sentence = exampleFavorite('en', example, apple);
+  const html = renderEntry({ ...apple, examples: [example] }, 'local', false);
+  assert.match(html, /data-action="bookmark-example"[^>]+aria-pressed="false"/);
+  assert.match(html, /data-action="speak"[^>]+data-speech="Cut the apple\."/);
+  assert.equal(sentence.id, exampleFavorite('en', example, { word: 'cut' }).id);
+  assert.notEqual(sentence.id, exampleFavorite('ja', { ja: example.en }).id);
+  library.save(apple, [DEFAULT_FOLDER]);
+  library.save(sentence, [DEFAULT_FOLDER], 'apple');
+  const restored = createFavorites(storage);
+  const row = renderSavedRow(restored.entry(sentence.id), DEFAULT_FOLDER);
+  assert.match(row, /data-kind="example".*q=apple.*Open English WordNet.*Cut the apple\..*把苹果切开。.*播放例句/s);
+  restored.removeFromFolder(sentence.id, DEFAULT_FOLDER);
+  assert.deepEqual(restored.entries(DEFAULT_FOLDER).map(item => item.id), [apple.id]);
+});
+
+test('a saved sentence links back to the selected candidate using the original reading', () => {
+  const source = { id: 'local:ja:端', word: '端', lookupQuery: 'はな' };
+  const saved = exampleFavorite('ja', { ja: '端からやり直す。', zh: '从头开始。' }, source);
+  const row = renderSavedRow(saved, DEFAULT_FOLDER);
+  const url = new URL(row.match(/href="([^"]+)"/)[1].replaceAll('&amp;', '&'), 'https://wohi.applicat.cloud');
+  assert.equal(url.searchParams.get('q'), 'はな');
+  assert.equal(url.searchParams.get('entry'), source.id);
+  assert.equal(url.searchParams.get('folder'), DEFAULT_FOLDER);
+});
 
 function memoryStorage(initial = {}) {
   const values = new Map(Object.entries(initial));

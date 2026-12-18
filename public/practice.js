@@ -10,7 +10,8 @@ const MODES = {
 };
 
 function distinct(entries) {
-  return [...new Map(entries.map(entry => [favoriteWordKey(entry), entry])).values()];
+  const words = entries.filter(entry => entry.kind !== 'example');
+  return [...new Map(words.map(entry => [favoriteWordKey(entry), entry])).values()];
 }
 
 function shuffle(entries, random) {

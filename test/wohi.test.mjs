@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { toHiragana } from 'wanakana';
+import { exampleFavorite } from '../public/favorites.js';
 import { openD1 } from '../server/d1.mjs';
 import { createApp } from '../server/index.mjs';
 import { makeWordpack } from '../server/wordpacks.mjs';
@@ -66,6 +67,17 @@ test('D1 account sessions isolate users and synchronize concurrent folder edits 
   const synced = await fetch(second + '/api/user-favorites', { headers: { Cookie: secondCookie } }).then(response => response.json());
   assert.deepEqual(synced.library.folders.map(item => item.name).sort(), ['日语', '英语', '默认收藏夹']);
   assert.equal(synced.library.entries[0].lookupQuery, 'neko');
+
+  const sentence = exampleFavorite('ja', { ja: '猫が窓辺で寝ています。'.repeat(20), zh: '猫正在窗边睡觉。' }, { word: '猫' });
+  const save = entry => post(second, '/api/user-favorites', {
+    username: 'reader', operation: 'save', folders: [a.value], query: 'neko', entry
+  }, secondCookie);
+  assert.equal((await save(sentence)).status, 200);
+  assert.equal((await save({ ...sentence, id: 'local:ja:猫' })).status, 400);
+  assert.equal((await save({ ...sentence, kind: 'word' })).status, 400);
+  const updated = await fetch(first + '/api/user-favorites', { headers: { Cookie: firstCookie } }).then(response => response.json());
+  assert.deepEqual(updated.library.folders.find(folder => folder.id === a.value).entryIds, [sentence.id, 'local:ja:猫']);
+  assert.deepEqual(updated.library.entries.find(entry => entry.id === sentence.id), { ...sentence, lookupQuery: 'neko' });
 
   const other = await post(first, '/api/session', { mode: 'register', username: 'other-user', password });
   const stale = await post(first, '/api/user-favorites', {

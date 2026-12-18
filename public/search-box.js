@@ -6,16 +6,18 @@ export function validatedQuery(value) {
   return query && [...query].length <= 80 && /[\p{L}\p{N}]/u.test(query) ? query : '';
 }
 
-export function searchBox(query = '', language = 'en', mobileTools = '') {
+export function searchBox(query = '', language = 'en', { mobileTools = '', compact = false } = {}) {
   const dictionary = DICTIONARIES[language];
   return `<div class="search-field">
     ${mobileTools}
     <form class="search-box" role="search" action="/results">
-      <span class="search-icon">${icon('search')}</span>
+      ${compact
+        ? `<button class="search-icon" type="submit" aria-label="搜索">${icon('search')}</button>`
+        : `<span class="search-icon">${icon('search')}</span>`}
       ${language === 'ja' ? '<input type="hidden" name="lang" value="ja">' : ''}
       <input id="query" name="q" role="combobox" type="text" aria-label="${dictionary.input}" aria-autocomplete="list" aria-expanded="false" aria-controls="suggestion-list" maxlength="80" placeholder="${dictionary.placeholder}" value="${escapeHtml(query)}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" required>
       <button class="clear-search icon-button" type="button" aria-label="清空搜索" ${query ? '' : 'hidden'}>${icon('close')}</button>
-      <button class="primary-button search-submit" type="submit">搜索${icon('arrow-right')}</button>
+      ${compact ? '' : `<button class="primary-button search-submit" type="submit">搜索${icon('arrow-right')}</button>`}
     </form>
     <ul class="suggestions" id="suggestion-list" role="listbox" aria-label="候选词" hidden></ul>
     <p class="visually-hidden" data-suggestion-status role="status"></p>
@@ -100,7 +102,11 @@ export function connectSearchBox(container, { language, onLookup, onInvalid, onF
   }
 
   input.addEventListener('input', preview, options);
-  input.addEventListener('focus', () => { onFocus?.(); preview(); }, options);
+  input.addEventListener('focus', () => {
+    onFocus?.();
+    // Keep the current results in view until the user edits the query.
+    if (input.value !== input.defaultValue) preview();
+  }, options);
   container.querySelector('[data-search-exit]')?.addEventListener('click', () => {
     dismiss();
     onExit?.();

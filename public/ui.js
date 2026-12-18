@@ -12,6 +12,7 @@ const icons = {
   down: '<path d="m6 9 6 6 6-6"/>',
   table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14.5h18M10 9v11"/>',
   bookmark: '<path d="M6 5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4-6 4z"/>',
+  star: '<path d="m12 2.8 2.9 5.9 6.5.95-4.7 4.6 1.1 6.5L12 17.7l-5.8 3.05 1.1-6.5-4.7-4.6 6.5-.95z"/>',
   settings: '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5" fill="var(--surface)"/><circle cx="15" cy="17" r="2.5" fill="var(--surface)"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
   user: '<circle cx="12" cy="8" r="3.3"/><path d="M5 20v-1.6a4.6 4.6 0 0 1 4.6-4.6h4.8a4.6 4.6 0 0 1 4.6 4.6V20"/>',
@@ -100,6 +101,32 @@ export function bookmarkLabel(saved) {
 export function bookmarkButton(saved) {
   return `<button class="bookmark-button" type="button" data-action="bookmark" aria-pressed="${saved}"
     aria-label="${saved ? '管理收藏' : '收藏词条'}">${bookmarkLabel(saved)}</button>`;
+}
+
+function partOfSpeech(tag) {
+  return Object.hasOwn(posLabels, tag) ? posLabels[tag] : tag;
+}
+
+export function renderCandidate(entry, current) {
+  const language = dictionaryLanguage(entry.language);
+  const reading = language === 'ja' ? readingLabel(entry, entry.readings?.[0])
+    : entry.phonetic ? `/${entry.phonetic}/` : '';
+  const sense = entry.meanings[0];
+  const pos = partOfSpeech(sense?.pos || String(entry.pos ?? '').split(' / ')[0]);
+  const level = entry.levels?.[0];
+  return `<li><button type="button" class="candidate" data-action="select-candidate"
+    data-id="${escapeHtml(entry.id)}" aria-current="${current}" aria-controls="entry-region">
+    ${icon('book')}
+    <span class="candidate-body">
+      <span class="candidate-title">
+        <strong lang="${language}">${escapeHtml(entry.word)}</strong>
+        ${reading ? `<span class="candidate-reading" lang="${language}">${escapeHtml(reading)}</span>` : ''}
+        ${level ? `<span class="candidate-level">${escapeHtml(level)}</span>` : ''}
+      </span>
+      <span class="candidate-gloss">${pos ? `<span>[${escapeHtml(pos)}]</span> ` : ''}${escapeHtml(sense?.zh)}</span>
+    </span>
+    ${icon('chevron')}
+  </button></li>`;
 }
 
 function playJapanese(entry, reading) {
@@ -221,7 +248,7 @@ function entryMeanings(entry, language) {
     <h2 id="meaning-heading">释义</h2>
     <ol class="meaning-list">${entry.meanings.map(meaning => `<li class="meaning">
       ${language === 'ja' && meaning.reading ? `<div class="sense-reading" lang="ja">${escapeHtml(readingLabel(entry, meaning.reading))}${playJapanese(entry, meaning.reading)}</div>` : ''}
-      <div class="meaning-zh">${meaning.pos ? `<span class="pos-tag">${escapeHtml(Object.hasOwn(posLabels, meaning.pos) ? posLabels[meaning.pos] : meaning.pos)}</span>` : ''}<span>${escapeHtml(meaning.zh)}</span></div>
+      <div class="meaning-zh">${meaning.pos ? `<span class="pos-tag">${escapeHtml(partOfSpeech(meaning.pos))}</span>` : ''}<span>${escapeHtml(meaning.zh)}</span></div>
       ${meaning[language] ? `<p class="meaning-original" lang="${language}">${escapeHtml(meaning[language])}</p>` : ''}
     </li>`).join('')}</ol>
   </section>`;
@@ -235,20 +262,60 @@ function entryEnglish(entry) {
   </section>`;
 }
 
+function exampleSource(example) {
+  if (example.source === 'tatoeba' && /^\d{1,20}$/.test(example.sourceId ?? '')) {
+    return `<a class="example-source" href="https://tatoeba.org/en/sentences/show/${example.sourceId}" target="_blank" rel="noopener noreferrer">Tatoeba</a>`;
+  }
+  return example.source === 'wordnet'
+    ? '<a class="example-source" href="https://github.com/Linkyyy/woji/blob/main/data/SOURCES-English.md" target="_blank" rel="noopener noreferrer">Open English WordNet</a>' : '';
+}
+
+function playExample(text, language) {
+  return iconButton('speak', '播放例句', 'speaker', `data-language="${language}" data-speech="${escapeHtml(text)}"`);
+}
+
+export function renderSavedRow(entry, folderId) {
+  const language = dictionaryLanguage(entry.language);
+  const remove = iconButton('remove-word', '从此收藏夹移除', 'minus', `data-id="${escapeHtml(entry.id)}"`);
+  if (entry.kind === 'example') {
+    const query = entry.sourceEntryId && entry.lookupQuery || entry.sourceWord;
+    const path = resultPath(query, { entryId: entry.sourceEntryId, folderId, language });
+    const source = entry.sourceWord
+      ? `<a class="example-word" data-nav href="${escapeHtml(path)}" lang="${language}">${escapeHtml(entry.sourceWord)}${icon('arrow-right')}</a>` : '';
+    return `<li class="saved-row" data-kind="example">
+      <div class="saved-example">
+        <div class="example-meta"><span>例句</span>${source}${exampleSource(entry)}</div>
+        <p class="example-original" lang="${language}">${escapeHtml(entry.word)}</p>
+        ${entry.meanings[0]?.zh ? `<p class="example-zh">${escapeHtml(entry.meanings[0].zh)}</p>` : ''}
+      </div>
+      ${playExample(entry.word, language)}${remove}
+    </li>`;
+  }
+  const path = resultPath(entry.lookupQuery || entry.word, { entryId: entry.id, folderId, language });
+  return `<li class="saved-row" data-kind="word">
+    <a data-nav href="${escapeHtml(path)}">
+      <p class="saved-word"><strong lang="${language}">${escapeHtml(entry.word)}</strong>
+        ${entry.reading ? `<span lang="ja">${escapeHtml(readingLabel(entry))}</span>` : ''}
+        ${entry.phonetic ? `<span>/${escapeHtml(entry.phonetic)}/</span>` : ''}
+      </p>
+      <p class="saved-gloss">${escapeHtml(entry.meanings[0]?.zh)}</p>
+    </a>
+    ${remove}
+  </li>`;
+}
+
 function entryExamples(entry, language) {
   if (!entry.examples?.length) return '';
   const bilingual = entry.examples.some(hasChinese);
   return `<section class="entry-section" aria-labelledby="examples-heading">
     <h2 id="examples-heading">${bilingual ? '双语例句' : '例句'}</h2>
-    <ol class="example-list">${entry.examples.map(example => `<li class="example">
-      <div><p class="example-original" lang="${language}">${escapeHtml(example[language])}</p>
+    <ol class="example-list">${entry.examples.map((example, index) => `<li class="example">
+      ${iconButton('bookmark-example', '收藏例句', 'star', `data-index="${index}" aria-pressed="false"`)}
+      <div class="example-text"><p class="example-original" lang="${language}">${escapeHtml(example[language])}</p>
         ${hasChinese(example) ? `<p class="example-zh" lang="zh-CN">${escapeHtml(example.zh)}</p>` : ''}
-        ${example.source === 'tatoeba' && /^\d{1,20}$/.test(example.sourceId ?? '')
-          ? `<a class="example-source" href="https://tatoeba.org/en/sentences/show/${example.sourceId}" target="_blank" rel="noopener noreferrer">Tatoeba</a>` : ''}
-        ${example.source === 'wordnet'
-          ? '<a class="example-source" href="https://github.com/Linkyyy/woji/blob/main/data/SOURCES-English.md" target="_blank" rel="noopener noreferrer">Open English WordNet</a>' : ''}
+        ${exampleSource(example)}
       </div>
-      ${iconButton('speak', '播放例句', 'speaker', `data-language="${language}" data-speech="${escapeHtml(example[language])}"`)}
+      ${playExample(example[language], language)}
     </li>`).join('')}</ol>
   </section>`;
 }
@@ -273,8 +340,7 @@ function entryRelated(entry, language) {
 
 export function renderEntry(entry, source, saved) {
   const language = dictionaryLanguage(entry.language);
-  const pos = String(entry.pos ?? '').split(' / ').filter(Boolean).map(tag =>
-    Object.hasOwn(posLabels, tag) ? posLabels[tag] : tag);
+  const pos = String(entry.pos ?? '').split(' / ').filter(Boolean).map(partOfSpeech);
   const longWord = entry.word.split(/[\s-]+/).some(part => part.length >= 15);
   const spoken = spokenText(entry);
   const japanese = language === 'ja';

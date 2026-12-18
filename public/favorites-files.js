@@ -1,5 +1,5 @@
 import { validPitch } from './pitch.js';
-import { DEFAULT_FOLDER, favoriteWordKey } from './favorites.js';
+import { DEFAULT_FOLDER, exampleFavorite, favoriteWordKey } from './favorites.js';
 
 const FORMAT = 'wohi-favorites';
 const MAX_FILE = 5 * 1024 * 1024;
@@ -7,7 +7,11 @@ const MAX_ROWS = 4000;
 const HEADERS = ['单词', '语言', '中文释义', '假名', '音标', '收藏夹'];
 
 const columns = {
-  word: ['单词', '词条', '词语', 'word', 'term', 'front', 'expression'],
+  word: ['单词', '词条', '词语', '原文', 'word', 'term', 'front', 'expression'],
+  kind: ['类型', 'kind'],
+  sourceWord: ['来源词', 'sourceword'],
+  source: ['例句来源', 'source'],
+  sourceId: ['例句编号', 'sourceid'],
   language: ['语言', 'language', 'lang'],
   meaning: ['中文释义', '中文', '释义', '翻译', 'meaning', 'definition', 'translation', 'back', 'zh', 'gloss'],
   reading: ['假名', '读音', 'reading', 'kana'],
@@ -29,7 +33,21 @@ function validWord(word) {
 }
 
 function savedEntry(raw, fallback) {
-  const word = typeof raw?.word === 'string' ? raw.word.normalize('NFKC').trim() : '';
+  const text = typeof raw?.word === 'string' ? raw.word.trim() : '';
+  if (raw?.kind === 'example') {
+    const language = languageOf(raw.language, text, '', fallback);
+    const zh = raw.meanings?.[0]?.zh ?? raw.zh ?? '';
+    if (!text || text.length > 3500 || typeof zh !== 'string' || zh.length > 6000) {
+      throw new Error('例句原文须为 1–3500 个字符，译文不能超过 6000 个字符。');
+    }
+    const sourceField = value => typeof value === 'string' ? value.trim().slice(0, 180) : '';
+    return exampleFavorite(language, {
+      [language]: text, zh, source: raw.source, sourceId: raw.sourceId
+    }, {
+      word: sourceField(raw.sourceWord), id: sourceField(raw.sourceEntryId), lookupQuery: sourceField(raw.lookupQuery)
+    });
+  }
+  const word = text.normalize('NFKC');
   const reading = typeof raw?.reading === 'string' ? raw.reading.trim().slice(0, 160) : '';
   const language = languageOf(raw?.language, word, reading, fallback);
   const meanings = (Array.isArray(raw?.meanings) ? raw.meanings : [{ zh: raw?.zh ?? raw?.meaning }])
@@ -44,7 +62,7 @@ function savedEntry(raw, fallback) {
     throw new Error('每条收藏须有长度为 1–80 个字符的单词，以及非空的中文释义。');
   }
   const canonical = favoriteWordKey({ word, language });
-  const id = typeof raw.id === 'string' && raw.id.length && raw.id.length <= 180
+  const id = typeof raw.id === 'string' && raw.id.length && raw.id.length <= 180 && !raw.id.startsWith('example:')
     ? raw.id : 'local:' + (language === 'ja' ? canonical : canonical.slice(3));
   const levelPattern = language === 'ja' ? /^N[1-5]$/ : /^[ABC][12]$/;
   return {
@@ -117,6 +135,8 @@ function parseRows(rows, fallback) {
     try {
       const entry = savedEntry({
         word: field('word'), language: field('language'), zh: field('meaning'),
+        kind: ['例句', 'example'].includes(field('kind')) ? 'example' : 'word',
+        sourceWord: field('sourceWord'), source: field('source'), sourceId: field('sourceId'),
         reading: field('reading'), phonetic: field('phonetic')
       }, fallback);
       if (!entries.has(entry.id)) entries.set(entry.id, entry);
@@ -205,7 +225,8 @@ export function selectFavorites(snapshot, folderId) {
 
 export function favoriteTable(snapshot) {
   const byId = new Map(snapshot.entries.map(entry => [entry.id, entry]));
-  const rows = [HEADERS];
+  const mixed = snapshot.entries.some(entry => entry.kind === 'example');
+  const rows = [mixed ? ['原文', ...HEADERS.slice(1), '类型', '来源词', '例句来源', '例句编号'] : HEADERS];
   for (const folder of snapshot.folders) {
     for (const id of folder.entryIds) {
       const entry = byId.get(id);
@@ -213,7 +234,8 @@ export function favoriteTable(snapshot) {
       rows.push([
         entry.word, entry.language === 'ja' ? 'ja' : 'en',
         entry.meanings.map(meaning => meaning.zh).join('；'),
-        entry.reading ?? '', entry.phonetic ?? '', folder.name
+        entry.reading ?? '', entry.phonetic ?? '', folder.name,
+        ...(mixed ? [entry.kind === 'example' ? '例句' : '单词', entry.sourceWord ?? '', entry.source ?? '', entry.sourceId ?? ''] : [])
       ]);
     }
   }
@@ -236,7 +258,7 @@ export async function makeFavoritesFile(snapshot, format) {
     const { default: XLSX } = await import('./vendor/sheetjs.js');
     const workbook = XLSX.utils.book_new();
     const sheet = XLSX.utils.aoa_to_sheet(rows);
-    sheet['!cols'] = [24, 8, 48, 18, 18, 24].map(wch => ({ wch }));
+    sheet['!cols'] = [32, 8, 48, 18, 18, 24, 8, 20, 14, 14].slice(0, rows[0].length).map(wch => ({ wch }));
     XLSX.utils.book_append_sheet(workbook, sheet, '收藏');
     return new Blob([XLSX.write(workbook, { type: 'array', bookType: 'xlsx', compression: true })],
       { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });

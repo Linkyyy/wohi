@@ -1,3 +1,6 @@
+import { hasChinese } from './examples.js';
+import { speechKey } from './speech-key.js';
+
 export const FAVORITES_KEY = 'lexicon.favorites.v2';
 export const DEFAULT_FOLDER = 'default';
 const LEGACY_KEY = 'lexicon.saved.v1';
@@ -10,7 +13,28 @@ function isEntry(entry) {
   return typeof entry?.id === 'string' && typeof entry.word === 'string' && Array.isArray(entry.meanings);
 }
 
+// The same sentence may occur under multiple headwords. Keep the original
+// punctuation and spelling so the saved text also matches the voice catalog.
+export function exampleId(language, text) {
+  return `example:${language}:${speechKey(text.trim())}`;
+}
+
+export function exampleFavorite(language, example, source = {}) {
+  const word = example[language].trim();
+  return {
+    id: exampleId(language, word), kind: 'example', language, word,
+    meanings: hasChinese(example) ? [{ zh: example.zh }] : [],
+    ...(source.word ? { sourceWord: source.word } : {}),
+    ...(source.id ? { sourceEntryId: source.id } : {}),
+    ...(source.lookupQuery ? { lookupQuery: source.lookupQuery } : {}),
+    ...(example.source === 'tatoeba' && /^\d{1,20}$/.test(example.sourceId ?? '')
+      ? { source: 'tatoeba', sourceId: String(example.sourceId) } : {}),
+    ...(example.source === 'wordnet' ? { source: 'wordnet' } : {})
+  };
+}
+
 export function favoriteWordKey(entry) {
+  if (entry.kind === 'example') return exampleId(entry.language, entry.word);
   const word = entry.word.normalize('NFKC').trim().toLowerCase()
     .replace(/[‘’]/g, "'").replace(/[‐‑–—]/g, '-').replace(/\s+/g, ' ');
   return (entry.language === 'ja' ? 'ja:' : 'en:') + word;
