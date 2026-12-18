@@ -171,3 +171,17 @@ test('on-demand audio only accepts catalog IDs and shares concurrent and cached 
   assert.equal(await part.text(), 'RIFF');
   assert.deepEqual(calls, [text]);
 });
+
+test('歩く, example sentences and pitch samples use speaker-only buttons with accessible names', () => {
+  const walk = { ...japanese('歩く', 'あるく'), examples: [{ ja: '駅まで歩く。', zh: '步行到车站。' }] };
+  const html = renderEntry(walk, 'local', false) + renderEntry(japanese('花', 'はな'), 'local', false);
+  const buttons = [...html.matchAll(/<button ([^>]*data-action="speak"[^>]*)>(.*?)<\/button>/gs)];
+  assert.equal(buttons.length, 4);
+  for (const [, attrs, contents] of buttons) {
+    assert.match(attrs, /aria-label="[^"]+"/);
+    assert.match(contents, /^<svg .*<\/svg>$/s);
+    assert.equal(contents.replace(/<[^>]*>/g, '').trim(), '');
+  }
+  assert.ok(html.includes(`data-clip="${clips['歩く/あるく']}"`));
+  assert.doesNotMatch(html, /定制发音/);
+});

@@ -116,10 +116,9 @@ function particleExample(entry, accents) {
   const clip = clipFor(entry, accent.reading, true);
   if (!clip) return '';
   return `<div class="particle-example"><span>加「が」听音调</span>
-    <button type="button" class="voice-button" data-action="speak" data-language="ja" data-clip="${clip}"
-      data-speech="${escapeHtml(reading)}" aria-label="播放 ${escapeHtml(entry.word)}が · VOICEVOX Nemo">
-      ${icon('speaker')}${pitchPattern(moras(reading), accent.positions[0])}
-    </button></div>`;
+    ${pitchPattern(moras(reading), accent.positions[0])}
+    ${iconButton('speak', '朗读 ' + escapeHtml(entry.word) + 'が', 'speaker',
+      `data-language="ja" data-clip="${clip}" data-speech="${escapeHtml(reading)}"`)}</div>`;
 }
 
 function verbReadings(entry) {

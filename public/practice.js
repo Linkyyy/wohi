@@ -90,7 +90,7 @@ export function connectPractice(dialog, speak, toast) {
       const { entry, choices } = question;
       const answered = selected !== null;
       const headword = `<p class="practice-word" lang="${dictionaryLanguage(entry.language)}">${escapeHtml(entry.word)}</p>`;
-      const play = action('play', `${icon('speaker')}${listen ? '播放发音' : '发音'}`, secondary);
+      const play = `<button type="button" class="icon-button" data-practice="play" aria-label="播放发音" title="播放发音">${icon('speaker')}</button>`;
       body = `<div class="practice-progress"><progress value="${position + 1}" max="${questions.length}" aria-label="练习进度"></progress>
         <span>${position + 1} / ${questions.length}</span></div>`;
       if (listen) {

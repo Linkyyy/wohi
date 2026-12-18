@@ -3,5 +3,7 @@
 .runtime/
 .env*
 node_modules/
-scripts/
+.voice-models/
+scripts/*.py
+scripts/check-voices.mjs
 test/
