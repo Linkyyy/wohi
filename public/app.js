@@ -2,13 +2,13 @@ import { playClip, playSpeech, playUtterance, stopVoice } from './voice.js';
 import { readingLabel, restorePitch } from './pitch.js';
 import { hasChinese, restoreExamples } from './examples.js';
 import { connectAccount } from './account.js';
-import { createFavorites, DEFAULT_FOLDER, exampleFavorite, exampleId, FAVORITES_KEY } from './favorites.js';
+import { createFavorites, DEFAULT_FOLDER, exampleFavorite, exampleId, FAVORITES_KEY, filterSavedEntries } from './favorites.js';
 import { connectFavoritesTransfer } from './favorites-transfer.js';
 import { connectPractice, practiceMenu } from './practice.js';
 import { connectSearchBox, searchBox, validatedQuery } from './search-box.js';
 import {
   bookmarkButton, bookmarkLabel, dictionaryLanguage, DICTIONARIES, escapeHtml, homePath, icon, iconButton,
-  renderCandidate, renderEntry, renderSavedRow, renderVerbDialog, resultPath
+  renderCandidate, renderEntry, renderSavedCandidate, renderSavedExample, renderSavedRow, renderVerbDialog, resultPath
 } from './ui.js';
 
 const RECENT_KEYS = { en: 'lexicon.recent.v1', ja: 'woji.recent.ja.v1' };
@@ -22,6 +22,7 @@ const accountDialog = $('account-dialog');
 const practiceDialog = $('practice-dialog');
 const transferDialog = $('transfer-dialog');
 const mobileLayout = matchMedia('(max-width: 640px)');
+const splitLayout = matchMedia('(min-width: 900px)');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const themes = globalThis.wojiTheme;
 
@@ -124,7 +125,9 @@ function navigate(href, { replace = false, record = true } = {}) {
     remember(validatedQuery(url.searchParams.get('q')), dictionaryLanguage(url.searchParams.get('lang')));
   }
   if (url.href !== location.href) {
-    history[replace ? 'replaceState' : 'pushState'](null, '', url);
+    if (result?.folderId) rememberSavedView();
+    const fromSaved = result?.folderId && url.pathname === '/results' && url.searchParams.get('folder') === folderId;
+    history[replace ? 'replaceState' : 'pushState'](fromSaved ? { fromSaved: true } : null, '', url);
   }
   renderRoute();
   window.scrollTo(0, restore);
@@ -163,6 +166,12 @@ function updateVisualViewport() {
 }
 
 mobileLayout.addEventListener('change', closeMobileSearch);
+splitLayout.addEventListener('change', () => {
+  if (page !== 'favorites') return;
+  stopVoice();
+  if (verbDialog.open) verbDialog.close();
+  renderFavorites();
+});
 window.visualViewport?.addEventListener('resize', updateVisualViewport);
 window.visualViewport?.addEventListener('scroll', updateVisualViewport);
 updateVisualViewport();
@@ -239,13 +248,37 @@ function activeEntry() {
   return result?.entries.find(entry => entry.id === result.selected) ?? result?.entries[0];
 }
 
-function displayEntry(entry) {
+function renderDetail(entry) {
   const saved = favorites.memberships(entry.id).length > 0;
-  $('mobile-bookmark').innerHTML = bookmarkButton(saved);
+  if ($('mobile-bookmark')) $('mobile-bookmark').innerHTML = bookmarkButton(saved);
   const region = $('entry-region');
-  region.innerHTML = renderEntry(entry, result.source, saved);
+  region.innerHTML = entry.kind === 'example'
+    ? renderSavedExample(entry, folderId) : renderEntry(entry, result.source, saved);
   updateExampleBookmarks(entry);
+}
+
+async function restoreSavedExamples(entry) {
+  if (!entry.examples?.some(example => !hasChinese(example))) return;
+  const view = result;
+  const examples = await restoreExamples(entry.examples, dictionaryLanguage(entry.language));
+  if (view !== result || examples === entry.examples) return;
+  entry.examples = examples;
+  if (activeEntry() === entry) renderDetail(entry);
+}
+
+function displayEntry(entry) {
+  renderDetail(entry);
+  const region = $('entry-region');
   region.scrollTop = 0;
+  if (page === 'favorites') {
+    const position = result.entries.indexOf(entry) + 1;
+    result.query = entry.kind === 'example'
+      ? (entry.lookupQuery || entry.sourceWord || '').slice(0, 180) : entry.lookupQuery || entry.word;
+    $('saved-position').textContent = `${position} / ${result.total}`;
+    $('announcement').textContent = `第 ${position} 条收藏，${entry.word}。`;
+    restoreSavedExamples(entry);
+    return;
+  }
   document.title = `${entry.word} · Wohi`;
   $('announcement').textContent = `找到 ${result.total} 个词条，当前显示 ${entry.word}。`;
 }
@@ -255,13 +288,17 @@ function selectCandidate(id) {
   if (!entry || entry === activeEntry()) return;
   stopVoice();
   result.selected = entry.id;
-  const url = new URL(location.href);
-  url.searchParams.set('entry', entry.id);
-  history.replaceState(null, '', url);
-  $('result-candidates').value = entry.id;
-  for (const button of $('candidate-list').querySelectorAll('.candidate')) {
-    button.setAttribute('aria-current', String(button.dataset.id === entry.id));
+  if (page === 'favorites') {
+    rememberSavedView();
+  } else {
+    const url = new URL(location.href);
+    url.searchParams.set('entry', entry.id);
+    history.replaceState(history.state, '', url);
+    $('result-candidates').value = entry.id;
   }
+  const list = $('candidate-list');
+  list.querySelector('[aria-current="true"]')?.setAttribute('aria-current', 'false');
+  list.children[result.entries.indexOf(entry)].querySelector('.candidate').setAttribute('aria-current', 'true');
   displayEntry(entry);
 }
 
@@ -309,11 +346,11 @@ async function renderResults(url) {
   const selected = url.searchParams.get('entry');
   const fromFolder = url.searchParams.get('folder');
   document.title = query ? `${query} · Wohi` : '查询结果 · Wohi';
-  app.innerHTML = `<section class="results-page" data-language="${language}" aria-label="查询结果">
+  app.innerHTML = `<section class="results-page split-page" data-language="${language}" aria-label="查询结果">
     <a class="back-link" href="${escapeHtml(fromFolder ? folderPath(fromFolder) : homePath(language))}" data-nav>
       ${icon('arrow-left')}<span class="back-destination">${fromFolder ? '生词本' : '首页'}</span><span class="back-mobile">返回</span>
     </a>
-    <div class="results-dock">
+    <div class="results-dock split-dock">
       <div class="results-search">
         ${searchBox(query, language, { compact: true })}
       </div>
@@ -349,16 +386,10 @@ async function renderResults(url) {
     if (result !== savedResult) return;
     if (updated) displayResults();
   }
-  if (snapshot?.examples?.some(example => !hasChinese(example))) {
-    const savedResult = result;
-    const examples = await restoreExamples(snapshot.examples, dictionaryLanguage(snapshot.language));
-    if (result !== savedResult) return;
-    if (examples !== snapshot.examples) {
-      result.entries = [{ ...snapshot, examples }];
-      displayResults();
-    }
-  }
   if (snapshot || !query) {
+    const savedResult = result;
+    if (snapshot) await restoreSavedExamples(snapshot);
+    if (result !== savedResult) return;
     $('entry-region').setAttribute('aria-busy', 'false');
     return;
   }
@@ -385,23 +416,75 @@ async function renderResults(url) {
   displayResults();
 }
 
-function renderFavorites(url = new URL(location.href)) {
+function rememberSavedView() {
+  if (!result?.folderId) return;
+  // Restore on reload and Back without putting private searches in the URL.
+  const saved = {
+    folderId, id: result.selected, filter: favoriteFilter, search: result.search,
+    listTop: $('candidate-list').scrollTop
+  };
+  history.replaceState({ ...history.state, saved }, '');
+}
+
+function displaySavedList(items, selected, previousIndex = 0) {
+  const search = $('saved-query').value;
+  const entries = filterSavedEntries(items, search);
+  const current = entries.find(item => item.id === selected) ?? entries[Math.min(previousIndex, entries.length - 1)];
+  if (current?.id !== result?.selected) stopVoice();
+  result = { folderId, items, search, entries, selected: current?.id, total: entries.length, source: 'saved' };
+  $('clear-saved-search').hidden = !search;
+  $('saved-matches').textContent = search.trim() ? `${entries.length} 条匹配` : '';
+  const list = $('candidate-list');
+  list.innerHTML = entries.map(entry => renderSavedCandidate(entry, entry === current)).join('');
+  if (current) {
+    displayEntry(current);
+    return;
+  }
+  $('saved-position').textContent = '';
+  $('announcement').textContent = items.length ? '没有匹配的收藏。' : '收藏夹还是空的。';
+  $('entry-region').innerHTML = items.length
+    ? placeholder('search', '没有匹配的收藏', '试试其他单词、假名或中文释义。', 'clear-saved-search', '清空搜索')
+    : emptyFolder();
+}
+
+function emptyFolder() {
+  return `<div class="empty-state">
+    <div class="empty-icon">${icon('bookmark')}</div>
+    <h3>收藏夹还是空的</h3><p>在词条中点「收藏」保存单词，点例句旁的星标保存例句。</p>
+    <a class="button secondary-button" href="${homePath(language)}" data-nav>去查词${icon('arrow-right')}</a>
+  </div>`;
+}
+
+function renderFavorites({ resetSelection = false } = {}) {
+  const url = new URL(location.href);
   const folder = favorites.folder(url.searchParams.get('folder')) ?? favorites.folder(DEFAULT_FOLDER);
+  const split = splitLayout.matches;
+  const previous = split && result?.folderId === folder.id ? result : null;
+  const stored = split && history.state?.saved?.folderId === folder.id ? history.state.saved : null;
   if (folderId !== folder.id) favoriteFilter = 'all';
+  if (stored && !resetSelection) favoriteFilter = stored.filter;
   folderId = folder.id;
   const entries = favorites.entries(folderId);
   const words = entries.filter(entry => entry.kind !== 'example');
   const examples = entries.filter(entry => entry.kind === 'example');
   const mixed = words.length > 0 && examples.length > 0;
+  const heading = words.length ? '单词' : examples.length ? '例句' : '收藏';
   if (!mixed) favoriteFilter = 'all';
   const visible = { all: entries, word: words, example: examples }[favoriteFilter];
+  const search = previous?.search ?? stored?.search ?? '';
+  const listTop = previous ? $('candidate-list').scrollTop : stored?.listTop ?? 0;
+  const detailTop = $('entry-region')?.scrollTop ?? 0;
+  const focusedRow = document.activeElement?.matches('.candidate');
+  const inSearch = document.activeElement?.id === 'saved-query';
+  const caret = inSearch ? document.activeElement.selectionStart : null;
   if (words.some(entry => entry.language === 'ja' && !entry.pitchAccents)) {
     restorePitch(words).then(updated => {
       if (updated && page === 'favorites' && folderId === folder.id) renderFavorites();
     });
   }
   document.title = '生词本 · Wohi';
-  app.innerHTML = `<section class="favorites-page frame" aria-labelledby="favorites-heading">
+  app.innerHTML = `<section class="favorites-page frame split-page" aria-labelledby="favorites-heading">
+    <div class="library-layout split-dock">
     <header class="library-heading">
       <div><h1 id="favorites-heading">生词本</h1><p>${favorites.count()} 条收藏 · ${favorites.folders().length} 个收藏夹</p></div>
       <div class="library-toolbar">
@@ -423,24 +506,48 @@ function renderFavorites(url = new URL(location.href)) {
         </details>
       </div>
     </header>
-    <div class="library-layout">
+      ${split ? `<div class="results-search">
+        <div class="search-box" role="search">
+          <span class="search-icon">${icon('search')}</span>
+          <input id="saved-query" type="text" value="${escapeHtml(search)}" aria-label="搜索当前收藏夹" placeholder="搜索当前收藏夹" autocomplete="off" aria-controls="candidate-list">
+          ${iconButton('clear-saved-search', '清空搜索', 'close', 'id="clear-saved-search" hidden')}
+        </div>
+      </div>` : ''}
       <section class="saved-panel" aria-labelledby="folder-heading">
         <div class="saved-panel-header">
-          <h2 id="folder-heading" tabindex="-1">${escapeHtml(folder.name)}</h2>
+          ${!split ? `<h2 id="folder-heading" tabindex="-1">${escapeHtml(folder.name)}</h2>` : mixed ? '' : `<h2>${heading}</h2>`}
           ${mixed ? `<div class="saved-filters" role="group" aria-label="筛选收藏">
             ${[['all', '全部', entries], ['word', '单词', words], ['example', '例句', examples]].map(([type, label, group]) =>
               `<button type="button" data-action="filter-favorites" data-filter="${type}" aria-pressed="${favoriteFilter === type}">${label} ${group.length}</button>`).join('')}
           </div>` : ''}
+          ${split ? '<span id="saved-matches"></span>' : ''}
         </div>
-        ${visible.length ? `<ul class="saved-list">${visible.map(entry => renderSavedRow(entry, folderId)).join('')}</ul>` : `<div class="empty-state">
-          <div class="empty-icon">${icon('bookmark')}</div>
-          <h3>收藏夹还是空的</h3><p>在词条中点「收藏」保存单词，点例句旁的星标保存例句。</p>
-          <a class="button secondary-button" href="/" data-nav>去查词${icon('arrow-right')}</a>
-        </div>`}
-        ${visible.some(entry => entry.kind === 'example' && entry.language === 'ja') ? '<small class="voice-credit">VOICEVOX Nemo</small>' : ''}
+        ${split ? '<ul id="candidate-list" class="saved-list"></ul>' : visible.length
+          ? `<ul class="saved-list">${visible.map(entry => renderSavedRow(entry, folderId)).join('')}</ul>` : emptyFolder()}
+        ${!split && visible.some(entry => entry.kind === 'example' && entry.language === 'ja') ? '<small class="voice-credit">VOICEVOX Nemo</small>' : ''}
       </section>
     </div>
+    ${split ? `<div class="saved-context">${icon('folder')}<h2 id="folder-heading" tabindex="-1">${escapeHtml(folder.name)}</h2><span id="saved-position"></span></div>
+    <div id="entry-region"></div>` : ''}
   </section>`;
+  if (!split) {
+    result = null;
+    return;
+  }
+  const keep = previous && !resetSelection;
+  const index = keep ? previous.entries.findIndex(item => item.id === previous.selected) : 0;
+  const selected = resetSelection ? null : stored?.id ?? previous?.selected;
+  displaySavedList(visible, selected, Math.max(0, index));
+  const list = $('candidate-list');
+  if (!resetSelection) list.scrollTop = listTop;
+  const current = list.querySelector('[aria-current="true"]');
+  if (keep && previous.selected === result.selected) $('entry-region').scrollTop = detailTop;
+  current?.scrollIntoView({ block: 'nearest' });
+  if (focusedRow) current?.focus({ preventScroll: true });
+  if (inSearch) {
+    $('saved-query').focus({ preventScroll: true });
+    $('saved-query').setSelectionRange(caret, caret);
+  }
 }
 
 function renderRoute() {
@@ -479,11 +586,16 @@ function renderRoute() {
   updateNav();
   loadStatus(language);
   if (page === 'results') renderResults(url);
-  else if (page === 'favorites') renderFavorites(url);
+  else if (page === 'favorites') renderFavorites();
   else renderHome();
 }
 
 function updateBookmark() {
+  if (page === 'favorites') {
+    renderFavorites();
+    rememberSavedView();
+    return;
+  }
   const entry = activeEntry();
   if (!entry) return;
   const saved = favorites.memberships(entry.id).length > 0;
@@ -611,7 +723,7 @@ function chooseFolders(entry = activeEntry()) {
     kind: 'choose',
     entry,
     query: result.query,
-    selected: new Set(memberships.length ? memberships : [DEFAULT_FOLDER]),
+    selected: new Set(memberships.length ? memberships : [page === 'favorites' ? folderId : DEFAULT_FOLDER]),
     creating: false
   });
 }
@@ -796,7 +908,28 @@ app.addEventListener('change', event => {
   if (event.target.id === 'result-candidates') selectCandidate(event.target.value);
 });
 
+function searchSavedItems() {
+  displaySavedList(result.items, result.selected);
+  const list = $('candidate-list');
+  list.scrollTop = 0;
+  list.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
+  rememberSavedView();
+}
+
+app.addEventListener('input', event => {
+  if (event.target.id === 'saved-query') searchSavedItems();
+});
+
 app.addEventListener('keydown', event => {
+  if (event.isComposing) return;
+  if (event.target.id === 'saved-query') {
+    if (event.key === 'Escape') $('clear-saved-search').click();
+    if (event.key === 'ArrowDown' || event.key === 'Enter') {
+      event.preventDefault();
+      $('candidate-list').querySelector('[aria-current="true"]')?.focus();
+    }
+    return;
+  }
   const row = event.target.closest('.candidate')?.parentElement;
   if (!row || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
   event.preventDefault();
@@ -822,7 +955,8 @@ document.addEventListener('click', async event => {
   const link = event.target.closest('a[data-nav]');
   if (link && !event.defaultPrevented && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
     event.preventDefault();
-    navigate(link.href);
+    if (link.classList.contains('back-link') && history.state?.fromSaved) history.back();
+    else navigate(link.href);
     return;
   }
   const button = event.target.closest('button[data-action]');
@@ -834,8 +968,14 @@ document.addEventListener('click', async event => {
     case 'bookmark-example': await bookmarkExample(button); break;
     case 'filter-favorites':
       favoriteFilter = button.dataset.filter;
-      renderFavorites();
+      renderFavorites({ resetSelection: true });
+      rememberSavedView();
       app.querySelector('.saved-filters [aria-pressed="true"]')?.focus({ preventScroll: true });
+      break;
+    case 'clear-saved-search':
+      $('saved-query').value = '';
+      searchSavedItems();
+      $('saved-query').focus();
       break;
     case 'share': shareEntry(); break;
     case 'verb-forms': openVerbDialog(button); break;
@@ -870,7 +1010,8 @@ document.addEventListener('click', async event => {
       if (page !== 'favorites') break;
       updateNav();
       renderFavorites();
-      $('folder-heading')?.focus({ preventScroll: true });
+      rememberSavedView();
+      (app.querySelector('.candidate[aria-current="true"]') ?? $('folder-heading'))?.focus({ preventScroll: true });
       favoriteToast('已从此收藏夹移除');
       break;
     }
@@ -908,6 +1049,11 @@ document.addEventListener('keydown', event => {
   const slash = event.key === '/' && !event.target.closest('input, textarea, select, [contenteditable]');
   if (!shortcut && !slash) return;
   event.preventDefault();
+  if ($('saved-query')) {
+    $('saved-query').focus();
+    $('saved-query').select();
+    return;
+  }
   if (page === 'favorites' || page === 'results' && mobileLayout.matches) navigate(homePath(language));
   $('query')?.focus();
   $('query')?.select();

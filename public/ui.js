@@ -107,16 +107,17 @@ function partOfSpeech(tag) {
   return Object.hasOwn(posLabels, tag) ? posLabels[tag] : tag;
 }
 
-export function renderCandidate(entry, current) {
+function candidateButton(entry, current) {
   const language = dictionaryLanguage(entry.language);
+  const sentence = entry.kind === 'example';
   const reading = language === 'ja' ? readingLabel(entry, entry.readings?.[0])
     : entry.phonetic ? `/${entry.phonetic}/` : '';
   const sense = entry.meanings[0];
-  const pos = partOfSpeech(sense?.pos || String(entry.pos ?? '').split(' / ')[0]);
+  const pos = sentence ? '例句' : partOfSpeech(sense?.pos || String(entry.pos ?? '').split(' / ')[0]);
   const level = entry.levels?.[0];
-  return `<li><button type="button" class="candidate" data-action="select-candidate"
+  return `<button type="button" class="candidate" data-action="select-candidate"
     data-id="${escapeHtml(entry.id)}" aria-current="${current}" aria-controls="entry-region">
-    ${icon('book')}
+    ${icon(sentence ? 'star' : 'book')}
     <span class="candidate-body">
       <span class="candidate-title">
         <strong lang="${language}">${escapeHtml(entry.word)}</strong>
@@ -126,7 +127,11 @@ export function renderCandidate(entry, current) {
       <span class="candidate-gloss">${pos ? `<span>[${escapeHtml(pos)}]</span> ` : ''}${escapeHtml(sense?.zh)}</span>
     </span>
     ${icon('chevron')}
-  </button></li>`;
+  </button>`;
+}
+
+export function renderCandidate(entry, current) {
+  return `<li>${candidateButton(entry, current)}</li>`;
 }
 
 function playJapanese(entry, reading) {
@@ -274,17 +279,52 @@ function playExample(text, language) {
   return iconButton('speak', '播放例句', 'speaker', `data-language="${language}" data-speech="${escapeHtml(text)}"`);
 }
 
+function exampleWordLink(entry, folderId) {
+  if (!entry.sourceWord) return '';
+  const query = entry.sourceEntryId && entry.lookupQuery || entry.sourceWord;
+  const path = resultPath(query, { entryId: entry.sourceEntryId, folderId, language: dictionaryLanguage(entry.language) });
+  return `<a class="example-word" data-nav href="${escapeHtml(path)}" lang="${dictionaryLanguage(entry.language)}">${escapeHtml(entry.sourceWord)}${icon('arrow-right')}</a>`;
+}
+
+export function renderSavedExample(entry, folderId) {
+  const language = dictionaryLanguage(entry.language);
+  const translation = entry.meanings[0]?.zh;
+  return `<article class="entry-card sentence-card" aria-labelledby="entry-heading">
+    <header class="entry-header">
+      <div class="entry-top">
+        <span class="entry-badge">${DICTIONARIES[language].label}例句</span>
+        <div class="entry-actions">${playExample(entry.word, language)}${bookmarkButton(true)}</div>
+      </div>
+      <h1 id="entry-heading" class="sentence-heading" tabindex="-1" lang="${language}">${escapeHtml(entry.word)}</h1>
+    </header>
+    <div class="entry-content">
+      ${translation ? `<section class="entry-section"><h2>中文翻译</h2>
+        <p class="meaning meaning-zh">${escapeHtml(translation)}</p></section>` : ''}
+      ${entry.sourceWord ? `<section class="entry-section"><h2>来源词</h2>${exampleWordLink(entry, folderId)}</section>` : ''}
+      <div class="sentence-credits">${exampleSource(entry)}${language === 'ja' ? '<small class="voice-credit">VOICEVOX Nemo</small>' : ''}</div>
+    </div>
+  </article>`;
+}
+
+function removeSavedButton(entry) {
+  return iconButton('remove-word', '从此收藏夹移除', 'minus', `data-id="${escapeHtml(entry.id)}"`);
+}
+
+export function renderSavedCandidate(entry, current) {
+  const sentence = entry.kind === 'example';
+  return `<li class="saved-row" data-kind="${sentence ? 'example' : 'word'}">
+    ${candidateButton(entry, current)}
+    ${sentence ? playExample(entry.word, dictionaryLanguage(entry.language)) : ''}${removeSavedButton(entry)}
+  </li>`;
+}
+
 export function renderSavedRow(entry, folderId) {
   const language = dictionaryLanguage(entry.language);
-  const remove = iconButton('remove-word', '从此收藏夹移除', 'minus', `data-id="${escapeHtml(entry.id)}"`);
+  const remove = removeSavedButton(entry);
   if (entry.kind === 'example') {
-    const query = entry.sourceEntryId && entry.lookupQuery || entry.sourceWord;
-    const path = resultPath(query, { entryId: entry.sourceEntryId, folderId, language });
-    const source = entry.sourceWord
-      ? `<a class="example-word" data-nav href="${escapeHtml(path)}" lang="${language}">${escapeHtml(entry.sourceWord)}${icon('arrow-right')}</a>` : '';
     return `<li class="saved-row" data-kind="example">
       <div class="saved-example">
-        <div class="example-meta"><span>例句</span>${source}${exampleSource(entry)}</div>
+        <div class="example-meta"><span>例句</span>${exampleWordLink(entry, folderId)}${exampleSource(entry)}</div>
         <p class="example-original" lang="${language}">${escapeHtml(entry.word)}</p>
         ${entry.meanings[0]?.zh ? `<p class="example-zh">${escapeHtml(entry.meanings[0].zh)}</p>` : ''}
       </div>

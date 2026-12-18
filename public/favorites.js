@@ -40,6 +40,18 @@ export function favoriteWordKey(entry) {
   return (entry.language === 'ja' ? 'ja:' : 'en:') + word;
 }
 
+// Filter the saved snapshots locally, including kana in either script.
+export function filterSavedEntries(entries, query) {
+  const normalize = text => text.normalize('NFKC').toLowerCase()
+    .replace(/[ァ-ヶ]/g, kana => String.fromCharCode(kana.charCodeAt(0) - 0x60));
+  const term = normalize(query.trim());
+  if (!term) return entries;
+  return entries.filter(entry => [
+    entry.word, entry.reading, ...(entry.readings ?? []), entry.romaji, entry.sourceWord,
+    ...entry.meanings.map(meaning => meaning.zh)
+  ].some(text => typeof text === 'string' && normalize(text).includes(term)));
+}
+
 function newFolderId() {
   return 'f-' + Array.from(crypto.getRandomValues(new Uint32Array(3)), part => part.toString(36)).join('-');
 }

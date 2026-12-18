@@ -1,10 +1,44 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createFavorites, DEFAULT_FOLDER, exampleFavorite } from '../public/favorites.js';
-import { renderCandidate, renderEntry, renderSavedRow } from '../public/ui.js';
+import { createFavorites, DEFAULT_FOLDER, exampleFavorite, filterSavedEntries } from '../public/favorites.js';
+import { renderCandidate, renderEntry, renderSavedCandidate, renderSavedExample, renderSavedRow } from '../public/ui.js';
 
 const apple = { id: 'local:apple', word: 'apple', origin: 'local', meanings: [{ zh: '苹果' }] };
 const phrase = { id: 'ai:orchard phrase', word: 'orchard phrase', origin: 'ai', meanings: [{ zh: '果园短语' }] };
+
+test('folder search matches readings, meanings, sentences and source words without changing the order', () => {
+  const walk = {
+    id: 'local:ja:歩く', word: '歩く', language: 'ja', reading: 'あるく',
+    romaji: 'aruku', meanings: [{ zh: '走' }, { zh: '步行' }]
+  };
+  const sentence = exampleFavorite('ja', { ja: '駅まで歩きます。', zh: '步行到车站。' }, walk);
+  const entries = [sentence, apple, walk];
+  for (const term of ['あるく', 'アルク', 'ｱﾙｸ', ' AruKu ']) {
+    assert.deepEqual(filterSavedEntries(entries, term), [walk]);
+  }
+  assert.deepEqual(filterSavedEntries(entries, '駅まで'), [sentence]);
+  assert.deepEqual(filterSavedEntries(entries, '歩く'), [sentence, walk]);
+  assert.deepEqual(filterSavedEntries(entries, '步行'), [sentence, walk]);
+  assert.deepEqual(filterSavedEntries(entries, 'APPLE'), [apple]);
+  assert.deepEqual(filterSavedEntries(entries, '不匹配'), []);
+  assert.deepEqual(filterSavedEntries(entries, '  '), [sentence, apple, walk]);
+});
+
+test('desktop favorites use selectable candidates and show sentence details with safe source links', () => {
+  const source = { ...apple, word: 'apple & orange' };
+  const sentence = exampleFavorite('en', {
+    en: 'An <apple> & an orange.', zh: '苹果和橙子。', source: 'wordnet'
+  }, source);
+  const current = renderSavedCandidate(apple, true);
+  assert.match(current, /data-action="select-candidate".*aria-current="true".*aria-controls="entry-region"/s);
+  assert.match(current, /data-action="remove-word"/);
+  assert.doesNotMatch(current, /href=/);
+  assert.match(renderSavedCandidate(sentence, false), /aria-current="false".*播放例句/s);
+  const detail = renderSavedExample(sentence, DEFAULT_FOLDER);
+  assert.match(detail, /播放例句.*管理收藏.*An &lt;apple&gt; &amp; an orange\..*苹果和橙子。.*apple &amp; orange.*Open English WordNet/s);
+  assert.doesNotMatch(detail, /<apple>/);
+  assert.match(renderSavedRow(apple, DEFAULT_FOLDER), /href="\/results\?q=apple/);
+});
 
 test('candidates show a reading, pitch, level and gloss, and escape imported terms', () => {
   const candidate = renderCandidate({
