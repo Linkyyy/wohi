@@ -112,7 +112,7 @@ export function connectPractice(dialog, speak, toast) {
         controls = revealed ? action('again', '还不熟', secondary) + action('known', '记住了') : action('reveal', '显示释义');
       }
     }
-    const credit = question && clipFor(question.entry) ? '<small class="voice-credit">定制发音 · VOICEVOX Nemo</small>' : '';
+    const credit = question?.entry.language === 'ja' ? '<small class="voice-credit">VOICEVOX Nemo</small>' : '';
     dialog.innerHTML = `<header class="dialog-header practice-header">
       <div><h2 id="practice-heading">${MODES[mode].title}</h2><p>${escapeHtml(folder)}</p></div>
       <button class="icon-button" type="button" data-practice="close" aria-label="结束练习">${icon('close')}</button>
@@ -147,7 +147,7 @@ export function connectPractice(dialog, speak, toast) {
         const status = dialog.querySelector('.practice-audio-status');
         status.textContent = '';
         const { entry } = question;
-        speak(spokenText(entry), entry.language, message => { status.textContent = message; }, clipFor(entry));
+        speak(spokenText(entry), entry.language, message => { status.textContent = message; }, clipFor(entry), button);
         break;
       }
       case 'reveal':

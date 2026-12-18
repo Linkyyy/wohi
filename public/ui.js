@@ -102,15 +102,11 @@ export function bookmarkButton(saved) {
     aria-label="${saved ? '管理收藏' : '收藏词条'}">${bookmarkLabel(saved)}</button>`;
 }
 
-function playJapanese(entry, reading, main = false) {
+function playJapanese(entry, reading) {
   const text = escapeHtml(reading);
   const clip = clipFor(entry, reading);
   const attrs = `data-language="ja" data-speech="${text}"`;
-  if (!clip) return iconButton('speak', '朗读 ' + text, 'speaker', attrs);
-  const label = `播放定制发音 ${text} · VOICEVOX Nemo`;
-  if (!main) return iconButton('speak', label, 'speaker', `${attrs} data-clip="${clip}"`);
-  return `<button type="button" class="voice-button" data-action="speak" ${attrs} data-clip="${clip}"
-    aria-label="${label}" title="${label}">${icon('speaker')}定制发音</button>`;
+  return iconButton('speak', '朗读 ' + text, 'speaker', clip ? `${attrs} data-clip="${clip}"` : attrs);
 }
 
 function particleExample(entry, accents) {
@@ -210,13 +206,12 @@ function pronunciation(entry) {
         const patterns = accent.positions?.map((position, i) =>
           `${pitchDiagram(accent, i)} ${pitchNumber(position)} ${pitchType(position, moras(accent.reading).length)}`) ??
           [`${pitchDiagram(accent)} ${accent.phrases.map(part => pitchNumber(part.position)).join('·')}`];
-        const play = accents.length > 1 && clipFor(entry, accent.reading) ? playJapanese(entry, accent.reading) : '';
+        const play = accents.length > 1 ? playJapanese(entry, accent.reading) : '';
         return patterns.map((pattern, index) => `<div class="pitch-row"><span>${pattern}</span>${index ? '' : play}<small>${source}</small></div>`).join('');
       }).join('')}
       ${particleExample(entry, accents)}
       <p>横线表示高音，竖线表示音高下降。数字表示第几拍后下降，⓪ 表示没有下降。拗音如「きょ」算一拍，「っ」「ん」「ー」各算一拍。</p>
       ${accents.some(a => a.phrases) ? '<p>斜线分隔音调短语，各段分别计拍。</p>' : ''}
-      ${accents.some(a => clipFor(entry, a.reading)) ? '<p class="voice-credit">定制发音 · VOICEVOX Nemo</p>' : ''}
       ${accents.some(a => a.source === 'estimated') ? '<p>推测音调由程序估算，仅供参考。</p>' : ''}
     </div>
   </details>`;
@@ -299,7 +294,7 @@ export function renderEntry(entry, source, saved) {
         ${japanese ? pronunciation(entry) : ''}
         ${entry.romaji ? `<span class="romaji">${escapeHtml(entry.romaji)}</span>` : ''}
         ${entry.phonetic ? `<span>/${escapeHtml(entry.phonetic)}/</span>` : ''}
-        ${japanese ? playJapanese(entry, spoken, true) : iconButton('speak', '播放发音', 'speaker', `data-language="${language}" data-speech="${escapeHtml(spoken)}"`)}
+        ${japanese ? playJapanese(entry, spoken) : iconButton('speak', '播放发音', 'speaker', `data-language="${language}" data-speech="${escapeHtml(spoken)}"`)}
       </div>
       <div class="entry-meta">
         ${[...new Set(pos)].map(label =>
@@ -314,6 +309,7 @@ export function renderEntry(entry, source, saved) {
       ${entryEnglish(entry)}
       ${entryExamples(entry, language)}
       ${entryRelated(entry, language)}
+      ${japanese ? '<small class="voice-credit">VOICEVOX Nemo</small>' : ''}
       ${entry.origin === 'ai' ? '<p class="ai-note">AI 生成内容可能有误，建议结合上下文核对。</p>' : ''}
     </div>
   </article>`;

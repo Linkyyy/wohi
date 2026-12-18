@@ -8,10 +8,19 @@
   },
   "scripts": {
     "start": "node --use-env-proxy --env-file-if-exists=.env server/index.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "build": "node --use-env-proxy scripts/prepare-voices.mjs",
+    "prestart": "node --use-env-proxy scripts/prepare-voices.mjs --if-missing"
   },
   "dependencies": {
     "@vercel/functions": "4.0.0",
+    "koffi": "3.5.1",
+    "sherpa-onnx-node": "1.12.39",
     "wanakana": "5.3.1"
+  },
+  "devDependencies": {
+    "fflate": "0.8.4",
+    "seek-bzip": "2.0.0",
+    "tar": "8.1.9"
   }
 }

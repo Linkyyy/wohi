@@ -38,7 +38,13 @@ curl -fL https://raw.githubusercontent.com/mifunetoshiro/kanjium/9ebca4589565c69
 node --test test/pitch.test.mjs
 ```
 
-## 定制发音
+## 日语语音
+
+内置日语词条、动词变形和例句使用 **VOICEVOX Nemo** 女声 1（样式 10005）。除下列预生成片段外，站内服务按需生成 24 kHz 单声道 WAV。多音词使用当前选择的假名，整句由 Open JTalk 分析。自动分词、读音和音高可能有误。两种方式均受本节所列音频条款约束。
+
+[构建脚本](../scripts/prepare-voices.mjs) 使用 [VOICEVOX Core 0.17.1](https://github.com/VOICEVOX/voicevox_core/releases/tag/0.17.1)、[VOICEVOX ONNX Runtime 1.17.3](https://github.com/VOICEVOX/onnxruntime-builder/releases/tag/voicevox_onnxruntime-1.17.3)、[Open JTalk 1.11 词典](https://github.com/r9y9/open_jtalk/releases/tag/v1.11.1) 及 VOICEVOX Nemo 的 n0.vvm，保留随附的授权说明。[Open JTalk 许可](LICENSE-OpenJTalk)
+
+### 核心词预生成音频
 
 音频由 **VOICEVOX Nemo**（女声 1，样式 10005）合成。Wohi 按词头和假名选择读音，用东京式音调表中的第一个下降位置调整各拍音高，放慢短词语速，保留匹配读音中的元音清化，并统一峰值。音频为单声道 24 kHz MP3，文件名取内容 SHA-256 的前 16 位。[索引](../public/ja-voice.js) 将每个词头和假名映射到对应文件，部分同音词附带助词「が」的示范。
 

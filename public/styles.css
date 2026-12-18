@@ -484,7 +484,24 @@ body[data-page="home"] .main {
 .voice-button:hover { background: var(--tint-strong); }
 .particle-example { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 9px; }
 .particle-example .voice-button { background: var(--surface); font-size: 16px; font-weight: 500; }
-.voice-credit { display: block; color: var(--quiet); font-size: 12px; }
+[data-action="speak"], [data-practice="play"] { position: relative; }
+:is([data-action="speak"], [data-practice="play"])[aria-busy="true"] svg { visibility: hidden; }
+:is([data-action="speak"], [data-practice="play"])[aria-busy="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: loading-audio .8s linear infinite;
+}
+[data-practice="play"][aria-busy="true"]::after { inset-inline: 0 auto; margin-inline-start: 12px; }
+@keyframes loading-audio { to { transform: rotate(1turn); } }
+[data-playing="true"] svg { color: var(--accent); fill: var(--accent); }
+.voice-credit { display: block; margin-top: 16px; color: var(--quiet); font-size: 12px; }
 .practice-body .voice-credit { margin-top: 12px; text-align: center; }
 
 .romaji { color: var(--quiet); font-size: 14px; }

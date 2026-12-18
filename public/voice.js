@@ -1,3 +1,4 @@
+import { speechKey } from './speech-key.js';
 import { clips } from './ja-voice.js';
 
 export function spokenText(entry) {
@@ -17,23 +18,60 @@ export function stopVoice() {
   previous?.stop();
 }
 
-// A missing or blocked recording should never silently change the voice.
-export function playClip(id, onError) {
+export function playClip(id, onError, button) {
+  playAudio('/assets/ja-voice/' + id + '.mp3', onError, button);
+}
+
+export function playSpeech(text, language, onError, button, outsideCatalog) {
+  playAudio(`/api/voice/${language}?id=${speechKey(text)}`, onError, button, outsideCatalog);
+}
+
+function playAudio(url, onError, button, outsideCatalog) {
   stopVoice();
   if (typeof Audio !== 'function') {
-    onError('当前浏览器不支持定制音频播放。');
+    onError('当前浏览器不支持音频播放。');
     return;
   }
-  const player = new Audio('/assets/ja-voice/' + id + '.mp3');
-  const session = { stop: () => player.pause() };
-  current = session;
-  player.onended = () => {
-    if (current === session) current = undefined;
+  const player = new Audio(url);
+  const clear = () => {
+    button?.removeAttribute('aria-busy');
+    button?.removeAttribute('data-playing');
   };
-  player.onerror = () => {
+  const session = { stop: () => {
+    clear();
+    player.pause();
+    player.removeAttribute?.('src');
+  } };
+  current = session;
+  button?.setAttribute('aria-busy', 'true');
+  player.onplaying = () => {
     if (current !== session) return;
+    button?.removeAttribute('aria-busy');
+    button?.setAttribute('data-playing', 'true');
+  };
+  player.onended = () => {
+    if (current !== session) return;
+    clear();
     current = undefined;
-    onError('定制发音暂时无法播放，请稍后重试。');
+  };
+  let failed = false;
+  player.onerror = async () => {
+    if (failed || current !== session) return;
+    failed = true;
+    clear();
+    // Imported and AI-only text may not be in the public catalog. Never
+    // switch to the browser voice on a network or synthesis failure.
+    if (outsideCatalog) {
+      const response = await fetch(url + '&check=1', { method: 'HEAD' }).catch(() => null);
+      if (current !== session) return;
+      if (response?.status === 404) {
+        current = undefined;
+        outsideCatalog();
+        return;
+      }
+    }
+    current = undefined;
+    onError('发音暂时无法播放，请稍后重试。');
   };
   player.play()?.catch(player.onerror);
 }

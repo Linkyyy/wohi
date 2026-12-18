@@ -1,4 +1,4 @@
-import { playClip, playUtterance, stopVoice } from './voice.js';
+import { playClip, playSpeech, playUtterance, stopVoice } from './voice.js';
 import { readingLabel, restorePitch } from './pitch.js';
 import { hasChinese, restoreExamples } from './examples.js';
 import { connectAccount } from './account.js';
@@ -609,15 +609,19 @@ libraryDialog.addEventListener('submit', async event => {
   }
 });
 
-function speak(text, selectedLanguage, onError, clip) {
-  if (clip) return playClip(clip, onError);
+function speak(text, selectedLanguage, onError, clip, button) {
+  if (clip) return playClip(clip, onError, button);
+  const locale = dictionaryLanguage(selectedLanguage);
+  playSpeech(text, locale, onError, button, () => speakOutsideCatalog(text, locale, onError));
+}
+
+function speakOutsideCatalog(text, locale, onError) {
   if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
     onError('当前浏览器不支持语音播放。');
     return;
   }
   const utterance = new SpeechSynthesisUtterance(text);
   const voices = speechSynthesis.getVoices();
-  const locale = dictionaryLanguage(selectedLanguage);
   const { voice: preferredVoice, label } = DICTIONARIES[locale];
   const voice = voices.find(item => item.lang === preferredVoice)
     ?? voices.find(item => item.lang.toLowerCase().split('-')[0] === locale);
@@ -749,7 +753,7 @@ document.addEventListener('click', async event => {
     case 'speak': {
       const error = button.closest('.verb-dialog')?.querySelector('.verb-error');
       if (error) error.textContent = '';
-      speak(button.dataset.speech, button.dataset.language, error ? message => { error.textContent = message; } : toast, button.dataset.clip);
+      speak(button.dataset.speech, button.dataset.language, error ? message => { error.textContent = message; } : toast, button.dataset.clip, button);
       break;
     }
     case 'new-folder': showLibraryDialog({ kind: 'create' }); break;

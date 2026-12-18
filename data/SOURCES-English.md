@@ -24,3 +24,7 @@ python3 scripts/import-english-study.py \
 ## 例句的中文译文
 
 [`wordnet-zh.json`](../public/assets/wordnet-zh.json) 按英语原句存放简体中文译文。译文基于 Open English WordNet 原句，使用 [OPUS-MT en-zh](https://huggingface.co/Helsinki-NLP/opus-mt-en-zh) 离线翻译并对部分句子进行校订，可能存在误译。原句及译文的署名与许可见 [WordNet 许可](LICENSE-WordNet)。重建或更新词库时，请为新增的原句补充译文，并运行 `node --test test/examples.test.mjs` 检查覆盖情况。
+
+## 英语语音
+
+英语词头和例句由 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 在服务器上按需合成，使用 [Piper 美式英语 LJSpeech medium INT8](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-ljspeech-medium-int8.tar.bz2) 和随模型提供的 eSpeak NG 发音数据。原始训练语料来自公共领域的 [LJ Speech Dataset](https://keithito.com/LJ-Speech-Dataset/)。[构建脚本](../scripts/prepare-voices.mjs) 校验模型包并保留其 MODEL_CARD。输出为 22,050 Hz 单声道 WAV。单独播放时，多音词和缩写读音可能因缺少上下文而有误。

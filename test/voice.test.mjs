@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
+import { createServer } from 'node:http';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import table from '../public/assets/japanese-pitch.json' with { type: 'json' };
 import { clips } from '../public/ja-voice.js';
 import { pitchFor } from '../public/pitch.js';
-import { clipFor, playClip, stopVoice } from '../public/voice.js';
+import { speechKey } from '../public/speech-key.js';
+import { voiceHandler } from '../server/speech.mjs';
+import { clipFor, playClip, playSpeech, stopVoice } from '../public/voice.js';
 import { renderEntry, renderVerbDialog } from '../public/ui.js';
 import { createApp } from '../server/index.mjs';
 
@@ -46,6 +49,8 @@ test('playback distinguishes identical kana, selected senses and dictionary form
       assert.ok(single && phrase);
       assert.ok(html.includes(`data-clip="${single}"`));
       assert.ok(html.includes(`data-clip="${phrase}"`));
+      assert.doesNotMatch(html, /定制发音/);
+      assert.match(html, /class="icon-button"[^>]+data-action="speak"/);
       ids.add(single);
       ids.add(phrase);
     }
@@ -84,7 +89,7 @@ test('recordings play without system speech, cancel on replay and report only cu
   await Promise.resolve();
   players[1].onerror();
   assert.equal(errors.length, 1);
-  assert.match(errors[0], /定制发音/);
+  assert.match(errors[0], /发音暂时无法播放/);
 });
 
 test('local audio delivery handles mobile byte-range probes and rejects unknown files', async t => {
@@ -103,4 +108,66 @@ test('local audio delivery handles mobile byte-range probes and rejects unknown 
   assert.deepEqual(await part.bytes(), bytes.slice(0, 2));
   assert.equal((await fetch(url, { headers: { Range: 'bytes=999999-' } })).status, 416);
   assert.equal((await fetch(base + '/assets/ja-voice/missing.mp3')).status, 404);
+});
+
+test('examples and unrecorded headwords play by ID without exposing sentence text', t => {
+  const players = [];
+  const prior = globalThis.Audio;
+  globalThis.Audio = class {
+    constructor(url) { this.url = url; players.push(this); }
+    play() { return Promise.resolve(); }
+    pause() { this.paused = true; }
+  };
+  t.after(() => {
+    stopVoice();
+    if (prior) globalThis.Audio = prior;
+    else delete globalThis.Audio;
+  });
+  for (const [language, word, example] of [
+    ['ja', 'としょかん', '明日、図書館へ行きます。'],
+    ['en', 'apple', 'She ate an apple.']
+  ]) {
+    const html = renderEntry({
+      language, word, meanings: [], examples: [{ [language]: example, zh: '例句' }]
+    }, 'local', false);
+    assert.ok(html.includes(`data-speech="${example}"`));
+    assert.doesNotMatch(html, /定制发音/);
+    for (const text of [word, example]) {
+      playSpeech(text, language, assert.fail);
+      assert.equal(players.at(-1).url, `/api/voice/${language}?id=${speechKey(text)}`);
+      assert.match(players.at(-1).url, /id=[a-f\d]{16}$/);
+    }
+  }
+  assert.ok(players.slice(0, -1).every(player => player.paused));
+});
+
+test('on-demand audio only accepts catalog IDs and shares concurrent and cached synthesis', async t => {
+  const text = 'A short sentence.';
+  const id = speechKey(text);
+  const calls = [];
+  const wav = Buffer.alloc(4096);
+  wav.write('RIFF');
+  const handle = voiceHandler('', async () => async value => {
+    calls.push(value);
+    await new Promise(resolve => setTimeout(resolve, 40));
+    return wav;
+  }, new Map([[id, text]]));
+  const server = createServer(handle);
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const url = `http://127.0.0.1:${server.address().port}/api/voice/en?id=`;
+  assert.equal((await fetch(url + 'other')).status, 404);
+  assert.equal((await fetch(url + id, { method: 'POST' })).status, 405);
+  assert.equal((await fetch(url + id + '&check=1', { method: 'HEAD' })).status, 204);
+  assert.equal(calls.length, 0);
+  const responses = await Promise.all([fetch(url + id), fetch(url + id)]);
+  for (const response of responses) {
+    assert.equal(response.headers.get('content-type'), 'audio/wav');
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), wav);
+  }
+  const part = await fetch(url + id, { headers: { Range: 'bytes=0-3' } });
+  assert.equal(part.status, 206);
+  assert.equal(await part.text(), 'RIFF');
+  assert.deepEqual(calls, [text]);
 });

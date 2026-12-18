@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { sendAudio } from './audio.mjs';
 import { clips } from '../public/ja-voice.js';
 import { createAdmin } from './admin.mjs';
 import { createAccounts } from './accounts.mjs';
@@ -23,6 +24,7 @@ const ASSETS = new Map([
   ['/admin.css', ['admin.css', 'text/css; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/theme.js', ['theme.js', 'text/javascript; charset=utf-8']],
+  ['/speech-key.js', ['speech-key.js', 'text/javascript; charset=utf-8']],
   ['/voice.js', ['voice.js', 'text/javascript; charset=utf-8']],
   ['/ja-voice.js', ['ja-voice.js', 'text/javascript; charset=utf-8']],
   ['/pitch.js', ['pitch.js', 'text/javascript; charset=utf-8']],
@@ -49,28 +51,6 @@ const ASSETS = new Map([
 for (const id of Object.values(clips)) {
   const file = `assets/ja-voice/${id}.mp3`;
   ASSETS.set('/' + file, [file, 'audio/mpeg']);
-}
-
-// Mobile media players may probe the first bytes before requesting the file.
-function sendAudio(request, response, contents) {
-  response.setHeader('Content-Type', 'audio/mpeg');
-  response.setHeader('Accept-Ranges', 'bytes');
-  response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-  const size = contents.length;
-  const range = request.method === 'GET' && /^bytes=(\d*)-(\d*)$/.exec(request.headers.range);
-  if (range && (range[1] || range[2])) {
-    const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
-    const end = range[1] && range[2] ? Math.min(size - 1, Number(range[2])) : size - 1;
-    if (start > end) {
-      response.writeHead(416, { 'Content-Range': `bytes */${size}` });
-      return response.end();
-    }
-    response.statusCode = 206;
-    response.setHeader('Content-Range', `bytes ${start}-${end}/${size}`);
-    contents = contents.subarray(start, end + 1);
-  }
-  response.setHeader('Content-Length', contents.length);
-  response.end(request.method === 'HEAD' ? undefined : contents);
 }
 
 export function createApp({
@@ -103,6 +83,8 @@ export function createApp({
         response.setHeader('X-Frame-Options', 'DENY');
         response.setHeader('X-Robots-Tag', 'noindex, nofollow');
       }
+      if (pathname === '/api/voice/ja') return (await import('../api/voice/ja.js')).default(request, response);
+      if (pathname === '/api/voice/en') return (await import('../api/voice/en.js')).default(request, response);
       if (pathname.startsWith('/api/')) return serveDictionaryApi(request, response, dictionary, { route: pathname, admin, accounts });
       if (['GET', 'HEAD'].includes(request.method) && ASSETS.has(pathname)) {
         const [file, contentType] = ASSETS.get(pathname);
